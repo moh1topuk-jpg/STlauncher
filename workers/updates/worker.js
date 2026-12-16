@@ -296,12 +296,11 @@ async function report(request, env) {
   const clean = (value, max) => String(value || '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
   const nick = clean(form.get('nick'), 40) || '?';
   const version = clean(form.get('version'), 40) || '?';
-  const install = clean(form.get('install'), 40).slice(0, 8);
   const comment = clean(form.get('comment'), 600);
 
   const caption = [
     `Отчёт STlauncher ${version}`,
-    `Ник: ${nick}` + (install ? `  ·  установка ${install}` : ''),
+    `Ник: ${nick}`,
     comment ? `\n${comment}` : '',
   ].join('\n').trim().slice(0, 1000);
 

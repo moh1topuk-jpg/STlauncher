@@ -453,7 +453,7 @@
         <!-- The same warm light as on the home screen, standing still: nothing on this page moves. -->
         <Border IsHitTestVisible="False" Background="{DynamicResource HomeGlowBrush}"/>
 
-        <Grid Name="Root" ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="18,2,22,18">
+        <Grid Name="Root" ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="24,8,24,14">
 
             <!-- ============ Build list ============ -->
             <!-- Only the list and the ways to add to it. Everything that acts on one build
@@ -999,7 +999,7 @@
                                     </Grid>
 
                                     <!-- Which slice of the list is on screen, and in what order. -->
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <WrapPanel ItemSpacing="12" LineSpacing="8">
                                         <WrapPanel ItemSpacing="6" LineSpacing="6" VerticalAlignment="Center">
                                             <Button Classes="chip" Classes.active="{Binding IsScopeAll}"
                                                     Command="{Binding SelectModsScopeCommand}" CommandParameter="All">
@@ -1037,7 +1037,7 @@
                                                 </Border>
                                             </Button>
                                         </WrapPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
                                             <!-- The order of the list, remembered between starts. -->
                                             <Button Classes="small">
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -1066,7 +1066,7 @@
                                                 <PathIcon Data="{StaticResource IconFolder}"/>
                                             </Button>
                                         </StackPanel>
-                                    </Grid>
+                                    </WrapPanel>
                                 </StackPanel>
 
                                 <!-- Everything between the toolbar and the list in one stack: what is not
@@ -1191,12 +1191,6 @@
                                     <StackPanel Classes="empty" IsVisible="{Binding HasNoInstalledMods}">
                                         <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconBuilds}"/></Border>
                                         <TextBlock Classes="sub" Text="{DynamicResource Mods_Empty}"/>
-                                        <Button Classes="accent-soft" Command="{Binding OpenCatalogForModsCommand}">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12"/>
-                                                <TextBlock Text="{DynamicResource Mods_AddButton}" FontWeight="Bold"/>
-                                            </StackPanel>
-                                        </Button>
                                     </StackPanel>
 
                                     <!-- The build has mods; the search or the slice left none of them. -->
@@ -1227,432 +1221,467 @@
                             </Grid>
 
                             <!-- ======== Resource packs of the build ======== -->
-                            <Grid IsVisible="{Binding IsBuildResourcePacks}" RowDefinitions="Auto,*" controls:Reveal.OnVisible="True">
-                                <StackPanel Margin="18,14,18,0" Spacing="10">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                        <!-- How the order works is said on request, by the question mark. -->
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center" Background="Transparent"
-                                              ToolTip.Tip="{DynamicResource Packs_Hint}">
-                                            <Border Classes="chip" Padding="8,3"><TextBlock Text="?"/></Border>
-                                            <TextBlock Grid.Column="1" Classes="muted wide-only" Text="{DynamicResource Builds_PacksOrderShort}"
-                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        </Grid>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                            <Button Classes="tool" Command="{Binding CheckPackUpdatesCommand}" IsEnabled="{Binding !IsCheckingPackUpdates}"
-                                                    ToolTip.Tip="{DynamicResource Packs_CheckUpdatesHint}">
-                                                <StackPanel>
-                                                    <PathIcon Data="{StaticResource IconUpdate}"/>
-                                                    <TextBlock Classes="wide-only" Text="{DynamicResource Mods_CheckUpdates}"/>
-                                                </StackPanel>
-                                            </Button>
-                                            <Button Classes="tool" Command="{Binding OpenResourcePacksFolderCommand}"
-                                                    ToolTip.Tip="{DynamicResource Packs_OpenFolder}">
-                                                <StackPanel>
-                                                    <PathIcon Data="{StaticResource IconFolder}"/>
-                                                    <TextBlock Classes="wide-only" Text="{DynamicResource Packs_OpenFolder}"/>
-                                                </StackPanel>
-                                            </Button>
-                                            <Button Classes="accent-soft tool" Command="{Binding AddResourcePacksCommand}">
-                                                <StackPanel>
-                                                    <PathIcon Data="{StaticResource IconPlus}"/>
-                                                    <TextBlock Text="{DynamicResource Packs_AddButton}"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <!-- The verdict of the last check. -->
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"
-                                          IsVisible="{Binding PackUpdatesSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                        <ProgressBar IsIndeterminate="True" Width="60" Height="3" VerticalAlignment="Center" IsVisible="{Binding IsCheckingPackUpdates}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding PackUpdatesSummary}" Classes="gold" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                    </Grid>
-                                </StackPanel>
-
-                                <!-- With nothing here yet the server's panel stands above the empty state, and both scroll;
-                                     otherwise the panel heads the list. -->
-                                <ScrollViewer Grid.Row="1" IsVisible="{Binding HasNoResourcePacks}">
-                                    <StackPanel>
-                                        <ContentControl Margin="18,10,18,0" Content="{Binding}" ContentTemplate="{StaticResource ServerPacksPanel}"/>
-                                        <StackPanel Classes="empty">
-                                            <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconPalette}"/></Border>
-                                            <TextBlock Classes="sub" Text="{DynamicResource Packs_Empty}"/>
-                                            <Button Classes="accent-soft" Command="{Binding AddResourcePacksCommand}">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12"/>
-                                                    <TextBlock Text="{DynamicResource Packs_AddButton}" FontWeight="Bold"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </ScrollViewer>
-
-                                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="6,8,6,6" IsVisible="{Binding !HasNoResourcePacks}">
-                                    <ScrollViewer>
-                                        <StackPanel>
-                                            <ContentControl Margin="6,0,6,6" Content="{Binding}" ContentTemplate="{StaticResource ServerPacksPanel}"/>
-                                            <controls:Caption Text="{Binding EnabledPacksHeader}" Margin="12,6,0,6"/>
-                                            <ItemsControl ItemsSource="{Binding EnabledResourcePacks}"
-                                                          ItemTemplate="{StaticResource ResourcePackRow}"/>
-                                            <controls:Caption Text="{Binding DisabledPacksHeader}" Margin="12,18,0,6"
-                                                              IsVisible="{Binding HasDisabledResourcePacks}"/>
-                                            <ItemsControl ItemsSource="{Binding DisabledResourcePacks}"
-                                                          ItemTemplate="{StaticResource ResourcePackRow}"/>
-                                        </StackPanel>
-                                    </ScrollViewer>
-
-                                    <!-- Details of the picked pack: what the pack says about itself. Always
-                                         here while the window has room for it. -->
-                                    <Border Grid.Column="1" Classes="panel inset wide-only" Width="290" Padding="0" Margin="10,0,6,6"
-                                            VerticalAlignment="Top">
-                                        <ScrollViewer>
-                                        <Panel Margin="16">
-                                            <StackPanel Classes="empty" Margin="6,18" IsVisible="{Binding HasNoSelectedResourcePack}">
-                                                <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconPalette}"/></Border>
-                                                <TextBlock Classes="sub" Text="{DynamicResource Packs_Pick}" Margin="0"/>
-                                            </StackPanel>
-                                            <StackPanel Spacing="12" DataContext="{Binding SelectedResourcePack}"
-                                                        IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                        x:DataType="vm:ResourcePackItem">
-                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                                    <Border Width="72" Height="72" CornerRadius="10" ClipToBounds="True" VerticalAlignment="Top"
-                                                            Background="{DynamicResource FieldBrush}"
-                                                            BorderBrush="{DynamicResource PanelEdgeBrush}" BorderThickness="1">
-                                                        <Panel>
-                                                            <PathIcon Data="{StaticResource IconPalette}" Classes="muted" Width="26" Height="26"
-                                                                      IsVisible="{Binding !HasPreview}"/>
-                                                            <Image Source="{Binding Preview}" Stretch="UniformToFill" IsVisible="{Binding HasPreview}"/>
-                                                        </Panel>
-                                                    </Border>
-                                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" Classes="strong" FontSize="15" TextWrapping="Wrap"
-                                                                   MaxLines="3" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding StateLabel}" Classes="sub"/>
+                            <ContentControl Content="{Binding}" IsVisible="{Binding IsBuildResourcePacks}" controls:Reveal.OnVisible="True"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="vm:MainWindowViewModel">
+                                        <Grid RowDefinitions="Auto,*">
+                                            <StackPanel Margin="18,14,18,0" Spacing="10">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                    <!-- How the order works is said on request, by the question mark. -->
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center" Background="Transparent"
+                                                          ToolTip.Tip="{DynamicResource Packs_Hint}">
+                                                        <Border Classes="chip" Padding="8,3"><TextBlock Text="?"/></Border>
+                                                        <TextBlock Grid.Column="1" Classes="muted wide-only" Text="{DynamicResource Builds_PacksOrderShort}"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                        <Button Classes="tool" Command="{Binding CheckPackUpdatesCommand}" IsEnabled="{Binding !IsCheckingPackUpdates}"
+                                                                ToolTip.Tip="{DynamicResource Packs_CheckUpdatesHint}">
+                                                            <StackPanel>
+                                                                <PathIcon Data="{StaticResource IconUpdate}"/>
+                                                                <TextBlock Classes="wide-only" Text="{DynamicResource Mods_CheckUpdates}"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="tool" Command="{Binding OpenResourcePacksFolderCommand}"
+                                                                ToolTip.Tip="{DynamicResource Packs_OpenFolder}">
+                                                            <StackPanel>
+                                                                <PathIcon Data="{StaticResource IconFolder}"/>
+                                                                <TextBlock Classes="wide-only" Text="{DynamicResource Packs_OpenFolder}"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="accent-soft tool" Command="{Binding AddResourcePacksCommand}">
+                                                            <StackPanel>
+                                                                <PathIcon Data="{StaticResource IconPlus}"/>
+                                                                <TextBlock Text="{DynamicResource Packs_AddButton}"/>
+                                                            </StackPanel>
+                                                        </Button>
                                                     </StackPanel>
                                                 </Grid>
-                                                <StackPanel Spacing="4">
-                                                    <controls:Caption Text="{DynamicResource Packs_DescriptionFrom}"/>
-                                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
-                                                    <TextBlock Text="{DynamicResource Packs_NoDescription}" Classes="sub" TextWrapping="Wrap"
-                                                               IsVisible="{Binding !HasDescription}"/>
-                                                </StackPanel>
-                                                <Border Classes="hairline"/>
-                                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
-                                                    <TextBlock Text="{DynamicResource Packs_Format}" Classes="muted"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding FormatLabel}"/>
-                                                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding CompatibilityLabel}" Classes="sub"
-                                                               IsVisible="{Binding IsFit}" TextWrapping="Wrap"/>
-                                                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding CompatibilityLabel}" Classes="gold" FontSize="12.5"
-                                                               IsVisible="{Binding Mismatch}" TextWrapping="Wrap"/>
-                                                    <TextBlock Grid.Row="2" Text="{DynamicResource Packs_Size}" Classes="muted"/>
-                                                    <TextBlock Grid.Row="2" Grid.Column="1"
-                                                               Text="{Binding Size, Converter={x:Static conv:FileSizeConverter.Instance}}"/>
-                                                    <TextBlock Grid.Row="3" Text="{DynamicResource Packs_Source}" Classes="muted"/>
-                                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SourceLabel}" TextWrapping="Wrap"/>
+
+                                                <!-- The verdict of the last check. -->
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"
+                                                      IsVisible="{Binding PackUpdatesSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                    <ProgressBar IsIndeterminate="True" Width="60" Height="3" VerticalAlignment="Center" IsVisible="{Binding IsCheckingPackUpdates}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding PackUpdatesSummary}" Classes="gold" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                                 </Grid>
-                                                <WrapPanel ItemSpacing="6" LineSpacing="6">
-                                                    <Button Classes="plain chip-button" IsVisible="{Binding HasUpdate}"
-                                                            ToolTip.Tip="{DynamicResource Packs_UpdateOne}"
-                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UpdateResourcePackCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <Border Classes="chip warn">
-                                                            <TextBlock Text="{Binding UpdateLabel}"/>
-                                                        </Border>
-                                                    </Button>
-                                                    <Button Classes="small" Content="{DynamicResource Packs_OnModrinth}"
-                                                            IsVisible="{Binding HasModrinthPage}"
-                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).OpenResourcePackOnModrinthCommand}"
-                                                            CommandParameter="{Binding}"/>
-                                                    <Button Classes="small" Content="{DynamicResource Mods_ShowFile}"
-                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ShowContentFileCommand}"
-                                                            CommandParameter="{Binding}"/>
-                                                    <Button Classes="danger small" Content="{DynamicResource Packs_Delete}"
-                                                            IsEnabled="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CanEditPacks}"
-                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteResourcePackCommand}"
-                                                            CommandParameter="{Binding}"/>
-                                                </WrapPanel>
                                             </StackPanel>
-                                        </Panel>
-                                        </ScrollViewer>
-                                    </Border>
-                                </Grid>
-                            </Grid>
 
-                            <!-- ======== Shaders of the build ======== -->
-                            <Grid IsVisible="{Binding IsBuildShaders}" RowDefinitions="Auto,*" controls:Reveal.OnVisible="True">
-                                <StackPanel Margin="18,14,18,0" Spacing="10">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                        <!-- One shader at a time, and who loads it: said on request. -->
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center" Background="Transparent"
-                                              ToolTip.Tip="{DynamicResource Shaders_Hint}">
-                                            <Border Classes="chip" Padding="8,3"><TextBlock Text="?"/></Border>
-                                            <TextBlock Grid.Column="1" Classes="muted wide-only" Text="{DynamicResource Builds_ShadersOneShort}"
-                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        </Grid>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                            <Button Classes="tool" Command="{Binding CheckPackUpdatesCommand}" IsEnabled="{Binding !IsCheckingPackUpdates}"
-                                                    ToolTip.Tip="{DynamicResource Packs_CheckUpdatesHint}">
+                                            <!-- With nothing here yet the server's panel stands above the empty state, and both scroll;
+                                                 otherwise the panel heads the list. -->
+                                            <ScrollViewer Grid.Row="1" IsVisible="{Binding HasNoResourcePacks}">
                                                 <StackPanel>
-                                                    <PathIcon Data="{StaticResource IconUpdate}"/>
-                                                    <TextBlock Classes="wide-only" Text="{DynamicResource Mods_CheckUpdates}"/>
+                                                    <ContentControl Margin="18,10,18,0" Content="{Binding}" ContentTemplate="{StaticResource ServerPacksPanel}"/>
+                                                    <StackPanel Classes="empty">
+                                                        <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconPalette}"/></Border>
+                                                        <TextBlock Classes="sub" Text="{DynamicResource Packs_Empty}"/>
+                                                        <Button Classes="accent-soft" Command="{Binding AddResourcePacksCommand}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12"/>
+                                                                <TextBlock Text="{DynamicResource Packs_AddButton}" FontWeight="Bold"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </StackPanel>
                                                 </StackPanel>
-                                            </Button>
-                                            <Button Classes="tool" Command="{Binding OpenShaderPacksFolderCommand}"
-                                                    ToolTip.Tip="{DynamicResource Shaders_OpenFolder}">
-                                                <StackPanel>
-                                                    <PathIcon Data="{StaticResource IconFolder}"/>
-                                                    <TextBlock Classes="wide-only" Text="{DynamicResource Shaders_OpenFolder}"/>
-                                                </StackPanel>
-                                            </Button>
-                                            <Button Classes="accent-soft tool" Command="{Binding AddShadersCommand}">
-                                                <StackPanel>
-                                                    <PathIcon Data="{StaticResource IconPlus}"/>
-                                                    <TextBlock Text="{DynamicResource Shaders_AddButton}"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                    </Grid>
+                                            </ScrollViewer>
 
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"
-                                          IsVisible="{Binding PackUpdatesSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                        <ProgressBar IsIndeterminate="True" Width="60" Height="3" VerticalAlignment="Center" IsVisible="{Binding IsCheckingPackUpdates}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding PackUpdatesSummary}" Classes="gold" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                    </Grid>
+                                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="6,8,6,6" IsVisible="{Binding !HasNoResourcePacks}">
+                                                <ScrollViewer>
+                                                    <StackPanel>
+                                                        <ContentControl Margin="6,0,6,6" Content="{Binding}" ContentTemplate="{StaticResource ServerPacksPanel}"/>
+                                                        <controls:Caption Text="{Binding EnabledPacksHeader}" Margin="12,6,0,6"/>
+                                                        <ItemsControl ItemsSource="{Binding EnabledResourcePacks}"
+                                                                      ItemTemplate="{StaticResource ResourcePackRow}"/>
+                                                        <controls:Caption Text="{Binding DisabledPacksHeader}" Margin="12,18,0,6"
+                                                                          IsVisible="{Binding HasDisabledResourcePacks}"/>
+                                                        <ItemsControl ItemsSource="{Binding DisabledResourcePacks}"
+                                                                      ItemTemplate="{StaticResource ResourcePackRow}"/>
+                                                    </StackPanel>
+                                                </ScrollViewer>
 
-                                    <!-- Shaders without Iris or Oculus are files in a folder; say so once, up top. -->
-                                    <Border Classes="panel inset" Padding="14,10" IsVisible="{Binding !HasShaderLoader}">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                                            <PathIcon Data="{StaticResource IconWarning}" Classes="small gold" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding ShaderLoaderMissingText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                            <Button Grid.Column="2" Classes="accent-soft small" Content="{Binding FindShaderLoaderLabel}" VerticalAlignment="Center"
-                                                    Command="{Binding FindShaderLoaderCommand}"/>
-                                        </Grid>
-                                    </Border>
-                                </StackPanel>
-
-                                <!-- With nothing here yet the server's panel stands above the empty state, and both scroll;
-                                     otherwise the panel heads the list. -->
-                                <ScrollViewer Grid.Row="1" IsVisible="{Binding HasNoShaderPacks}">
-                                    <StackPanel>
-                                        <ContentControl Margin="18,10,18,0" Content="{Binding}" ContentTemplate="{StaticResource ServerShadersPanel}"/>
-                                        <StackPanel Classes="empty">
-                                            <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconStar}"/></Border>
-                                            <TextBlock Classes="sub" Text="{DynamicResource Shaders_Empty}"/>
-                                            <Button Classes="accent-soft" Command="{Binding AddShadersCommand}">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12"/>
-                                                    <TextBlock Text="{DynamicResource Shaders_AddButton}" FontWeight="Bold"/>
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </ScrollViewer>
-
-                                <ScrollViewer Grid.Row="1" Margin="6,8,6,6" IsVisible="{Binding !HasNoShaderPacks}">
-                                    <StackPanel>
-                                        <ContentControl Margin="6,0,6,8" Content="{Binding}" ContentTemplate="{StaticResource ServerShadersPanel}"/>
-                                        <!-- "No shaders" is a row like the others, so the choice reads as one list.
-                                             The one the game will load is marked; any other has the button that
-                                             makes it the one. -->
-                                        <Border Classes="row first" Classes.selected="{Binding NoShaderActive}">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                                <Border Classes="icon-tile" Background="{DynamicResource FieldBrush}">
-                                                    <PathIcon Data="{StaticResource IconClose}" Classes="small" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Classes="strong" Text="{DynamicResource Shaders_None}"/>
-                                                    <TextBlock Classes="sub" Text="{DynamicResource Shaders_NoneHint}" TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
-                                                <Border Grid.Column="2" Classes="chip accent" Padding="10,4" Margin="0,0,42,0" IsVisible="{Binding NoShaderActive}">
-                                                    <TextBlock Text="{DynamicResource Shaders_Active}"/>
-                                                </Border>
-                                                <Button Grid.Column="2" Classes="small" Content="{DynamicResource Shaders_Activate}" Margin="0,0,42,0"
-                                                        VerticalAlignment="Center"
-                                                        IsVisible="{Binding !NoShaderActive}" IsEnabled="{Binding CanEditPacks}"
-                                                        Command="{Binding DisableShadersCommand}"/>
-                                            </Grid>
-                                        </Border>
-                                        <ItemsControl ItemsSource="{Binding ShaderPacks}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:ShaderPackItem">
-                                                    <Border Classes="row" Classes.selected="{Binding IsActive}">
-                                                        <Border.ContextMenu>
-                                                            <ContextMenu>
-                                                                <MenuItem Header="{DynamicResource Mods_UpdateMenu}" IsVisible="{Binding HasUpdate}"
-                                                                          Tag="update" Click="OnRowMenuClick"/>
-                                                                <MenuItem Header="{DynamicResource Mods_ShowFile}" Tag="file" Click="OnRowMenuClick"/>
-                                                                <MenuItem Header="{Binding PreviousLabel}"
-                                                                          IsVisible="{Binding HasPrevious}"
-                                                                          Command="{Binding RestorePreviousCommand}"
-                                                                          CommandParameter="{Binding}"/>
-                                                                <MenuItem Header="{DynamicResource Packs_OnModrinth}" IsVisible="{Binding HasModrinthPage}"
-                                                                          Tag="page" Click="OnRowMenuClick"/>
-                                                                <Separator/>
-                                                                <MenuItem Classes="danger" Header="{DynamicResource Mods_DeleteFromBuild}"
-                                                                          Tag="delete" Click="OnRowMenuClick"/>
-                                                            </ContextMenu>
-                                                        </Border.ContextMenu>
-                                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-                                                            <Border Classes="icon-tile" Background="{DynamicResource FieldBrush}">
-                                                                <!-- In a panel: as the tile's own child the icon would take the
-                                                                     white of a coloured tile, and this tile is the field's colour. -->
-                                                                <Panel>
-                                                                    <PathIcon Data="{StaticResource IconStar}" Classes="small" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                                </Panel>
-                                                            </Border>
-                                                            <Grid Grid.Column="1" RowDefinitions="Auto,Auto" VerticalAlignment="Center">
-                                                                <TextBlock Classes="strong" Text="{Binding Name}"
-                                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileName}"/>
-                                                                <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
-                                                                    <TextBlock Classes="sub" Text="{DynamicResource Builds_TagCatalog}" IsVisible="{Binding IsCatalog}"
-                                                                               ToolTip.Tip="{DynamicResource Mods_CatalogPinnedHint}"/>
-                                                                    <TextBlock Classes="sub" Text="·" IsVisible="{Binding IsCatalog}"/>
-                                                                    <TextBlock Classes="sub"
-                                                                               Text="{Binding Size, Converter={x:Static conv:FileSizeConverter.Instance}}"/>
+                                                <!-- Details of the picked pack: what the pack says about itself. Always
+                                                     here while the window has room for it. -->
+                                                <Border Grid.Column="1" Classes="panel inset wide-only" Width="290" Padding="0" Margin="10,0,6,6"
+                                                        VerticalAlignment="Top">
+                                                    <ScrollViewer>
+                                                    <Panel Margin="16">
+                                                        <StackPanel Classes="empty" Margin="6,18" IsVisible="{Binding HasNoSelectedResourcePack}">
+                                                            <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconPalette}"/></Border>
+                                                            <TextBlock Classes="sub" Text="{DynamicResource Packs_Pick}" Margin="0"/>
+                                                        </StackPanel>
+                                                        <StackPanel Spacing="12" DataContext="{Binding SelectedResourcePack}"
+                                                                    IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                                    x:DataType="vm:ResourcePackItem">
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                                                <Border Width="72" Height="72" CornerRadius="10" ClipToBounds="True" VerticalAlignment="Top"
+                                                                        Background="{DynamicResource FieldBrush}"
+                                                                        BorderBrush="{DynamicResource PanelEdgeBrush}" BorderThickness="1">
+                                                                    <Panel>
+                                                                        <PathIcon Data="{StaticResource IconPalette}" Classes="muted" Width="26" Height="26"
+                                                                                  IsVisible="{Binding !HasPreview}"/>
+                                                                        <Image Source="{Binding Preview}" Stretch="UniformToFill" IsVisible="{Binding HasPreview}"/>
+                                                                    </Panel>
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Name}" Classes="strong" FontSize="15" TextWrapping="Wrap"
+                                                                               MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding StateLabel}" Classes="sub"/>
                                                                 </StackPanel>
                                                             </Grid>
-                                                            <StackPanel Grid.Column="2" Classes="reveal" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                                <Button Classes="icon" IsVisible="{Binding HasModrinthPage}"
-                                                                        ToolTip.Tip="{DynamicResource Packs_OnModrinth}"
-                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).OpenShaderOnModrinthCommand}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <PathIcon Data="{StaticResource IconOpenExternal}"/>
-                                                                </Button>
-                                                                <Button Classes="icon" ToolTip.Tip="{DynamicResource Mods_ShowFile}"
-                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ShowContentFileCommand}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <PathIcon Data="{StaticResource IconFolder}"/>
-                                                                </Button>
-                                                                <Button Classes="icon more" ToolTip.Tip="{DynamicResource Builds_More}" Click="OnRowMoreClick">
-                                                                    <PathIcon Data="{StaticResource IconDots}"/>
-                                                                </Button>
+                                                            <StackPanel Spacing="4">
+                                                                <controls:Caption Text="{DynamicResource Packs_DescriptionFrom}"/>
+                                                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
+                                                                <TextBlock Text="{DynamicResource Packs_NoDescription}" Classes="sub" TextWrapping="Wrap"
+                                                                           IsVisible="{Binding !HasDescription}"/>
                                                             </StackPanel>
-                                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                            <Border Classes="hairline"/>
+                                                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                                                                <TextBlock Text="{DynamicResource Packs_Format}" Classes="muted"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding FormatLabel}"/>
+                                                                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding CompatibilityLabel}" Classes="sub"
+                                                                           IsVisible="{Binding IsFit}" TextWrapping="Wrap"/>
+                                                                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding CompatibilityLabel}" Classes="gold" FontSize="12.5"
+                                                                           IsVisible="{Binding Mismatch}" TextWrapping="Wrap"/>
+                                                                <TextBlock Grid.Row="2" Text="{DynamicResource Packs_Size}" Classes="muted"/>
+                                                                <TextBlock Grid.Row="2" Grid.Column="1"
+                                                                           Text="{Binding Size, Converter={x:Static conv:FileSizeConverter.Instance}}"/>
+                                                                <TextBlock Grid.Row="3" Text="{DynamicResource Packs_Source}" Classes="muted"/>
+                                                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SourceLabel}" TextWrapping="Wrap"/>
+                                                            </Grid>
+                                                            <WrapPanel ItemSpacing="6" LineSpacing="6">
                                                                 <Button Classes="plain chip-button" IsVisible="{Binding HasUpdate}"
                                                                         ToolTip.Tip="{DynamicResource Packs_UpdateOne}"
-                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UpdateShaderCommand}"
+                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UpdateResourcePackCommand}"
                                                                         CommandParameter="{Binding}">
-                                                                    <Border Classes="chip warn" Padding="10,4">
+                                                                    <Border Classes="chip warn">
                                                                         <TextBlock Text="{Binding UpdateLabel}"/>
                                                                     </Border>
                                                                 </Button>
-                                                                <ProgressBar IsIndeterminate="True" Width="40" Height="3" VerticalAlignment="Center"
-                                                                             IsVisible="{Binding IsUpdating}"/>
-                                                            </StackPanel>
-                                                            <!-- One shader at a time: making one active takes the mark from the other. -->
-                                                            <Border Grid.Column="4" Classes="chip accent" Padding="10,4" IsVisible="{Binding IsActive}">
-                                                                <TextBlock Text="{DynamicResource Shaders_Active}"/>
-                                                            </Border>
-                                                            <Button Grid.Column="4" Classes="small" Content="{DynamicResource Shaders_Activate}"
-                                                                    VerticalAlignment="Center"
-                                                                    IsVisible="{Binding IsNotActive}"
-                                                                    IsEnabled="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CanEditPacks}"
-                                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ActivateShaderCommand}"
-                                                                    CommandParameter="{Binding}"/>
-                                                            <Button Grid.Column="5" Classes="icon icon-danger" VerticalAlignment="Center"
-                                                                    ToolTip.Tip="{DynamicResource Shaders_Delete}"
-                                                                    IsEnabled="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CanEditPacks}"
-                                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteShaderCommand}"
-                                                                    CommandParameter="{Binding}">
-                                                                <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11"/>
-                                                            </Button>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </Grid>
-
-                            <!-- ======== Screenshots of the build ======== -->
-                            <Grid IsVisible="{Binding IsBuildScreenshots}" RowDefinitions="Auto,*" controls:Reveal.OnVisible="True">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="18,14,18,0">
-                                    <TextBlock Classes="muted" Text="{DynamicResource Shots_Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                    <Button Grid.Column="1" Classes="tool" Command="{Binding OpenScreenshotsFolderCommand}">
-                                        <StackPanel>
-                                            <PathIcon Data="{StaticResource IconFolder}"/>
-                                            <TextBlock Text="{DynamicResource Shots_OpenFolder}"/>
-                                        </StackPanel>
-                                    </Button>
-                                </Grid>
-
-                                <StackPanel Grid.Row="1" Classes="empty" IsVisible="{Binding HasNoScreenshots}">
-                                    <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconGlobe}"/></Border>
-                                    <TextBlock Classes="sub" Text="{DynamicResource Shots_Empty}"/>
-                                    <Button Command="{Binding OpenScreenshotsFolderCommand}" Content="{DynamicResource Shots_OpenFolder}"/>
-                                </StackPanel>
-
-                                <ScrollViewer Grid.Row="1" Margin="0,12,4,6" IsVisible="{Binding !HasNoScreenshots}">
-                                    <ItemsControl ItemsSource="{Binding Screenshots}" VerticalAlignment="Top" Margin="18,0,14,12">
-                                        <!-- Three on a line in the default window; the grid counts by the width it has. -->
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <controls:TileGrid ColumnSpacing="16" RowSpacing="18" MinTileWidth="210"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:ScreenshotItem">
-                                                <StackPanel Spacing="8" Background="Transparent" VerticalAlignment="Top">
-                                                    <StackPanel.ContextMenu>
-                                                        <ContextMenu>
-                                                            <MenuItem Header="{DynamicResource Shots_Open}" Tag="open" Click="OnRowMenuClick"/>
-                                                            <MenuItem Header="{DynamicResource Shots_Copy}" Tag="copy" Click="OnRowMenuClick"/>
-                                                            <Separator/>
-                                                            <MenuItem Classes="danger" Header="{DynamicResource Shots_Delete}" Tag="delete" Click="OnRowMenuClick"/>
-                                                        </ContextMenu>
-                                                    </StackPanel.ContextMenu>
-                                                    <!-- The picture is the button: a click opens it full size. -->
-                                                    <Button Classes="plain" Padding="0" CornerRadius="12" Cursor="Hand"
-                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                                            ToolTip.Tip="{DynamicResource Shots_Open}"
-                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).OpenScreenshotCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <Border Height="128" CornerRadius="12" Background="{DynamicResource FieldBrush}" ClipToBounds="True"
-                                                                BorderBrush="{DynamicResource PanelEdgeBrush}" BorderThickness="1">
-                                                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
-                                                        </Border>
-                                                    </Button>
-                                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding !IsConfirmingDelete}">
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <TextBlock Classes="strong" Text="{Binding DateLabel}" TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Classes="sub"
-                                                                       Text="{Binding Size, Converter={x:Static conv:FileSizeConverter.Instance}}"/>
+                                                                <Button Classes="small" Content="{DynamicResource Packs_OnModrinth}"
+                                                                        IsVisible="{Binding HasModrinthPage}"
+                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).OpenResourcePackOnModrinthCommand}"
+                                                                        CommandParameter="{Binding}"/>
+                                                                <Button Classes="small" Content="{DynamicResource Mods_ShowFile}"
+                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ShowContentFileCommand}"
+                                                                        CommandParameter="{Binding}"/>
+                                                                <Button Classes="danger small" Content="{DynamicResource Packs_Delete}"
+                                                                        IsEnabled="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CanEditPacks}"
+                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteResourcePackCommand}"
+                                                                        CommandParameter="{Binding}"/>
+                                                            </WrapPanel>
                                                         </StackPanel>
-                                                        <Button Grid.Column="1" Classes="icon" VerticalAlignment="Center"
-                                                                ToolTip.Tip="{DynamicResource Shots_Copy}"
-                                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CopyScreenshotCommand}"
-                                                                CommandParameter="{Binding}">
-                                                            <PathIcon Data="{StaticResource IconCopy}"/>
-                                                        </Button>
-                                                        <Button Grid.Column="2" Classes="icon icon-danger" VerticalAlignment="Center"
-                                                                ToolTip.Tip="{DynamicResource Shots_Delete}"
-                                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteScreenshotCommand}"
-                                                                CommandParameter="{Binding}">
-                                                            <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11"/>
-                                                        </Button>
+                                                    </Panel>
+                                                    </ScrollViewer>
+                                                </Border>
+                                            </Grid>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
+
+                            <!-- ======== Shaders of the build ======== -->
+                            <ContentControl Content="{Binding}" IsVisible="{Binding IsBuildShaders}" controls:Reveal.OnVisible="True"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="vm:MainWindowViewModel">
+                                        <Grid RowDefinitions="Auto,*">
+                                            <StackPanel Margin="18,14,18,0" Spacing="10">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                    <!-- One shader at a time, and who loads it: said on request. -->
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalAlignment="Center" Background="Transparent"
+                                                          ToolTip.Tip="{DynamicResource Shaders_Hint}">
+                                                        <Border Classes="chip" Padding="8,3"><TextBlock Text="?"/></Border>
+                                                        <TextBlock Grid.Column="1" Classes="muted wide-only" Text="{DynamicResource Builds_ShadersOneShort}"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                     </Grid>
-                                                    <!-- Delete asks once, right here; the answer is the second click. -->
-                                                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingDelete}">
-                                                        <Button Classes="danger small" Content="{DynamicResource Shots_DeleteConfirm}"
-                                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteScreenshotCommand}"
-                                                                CommandParameter="{Binding}"/>
-                                                        <Button Classes="small" Content="{DynamicResource Common_Cancel}"
-                                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CancelDeleteScreenshotCommand}"
-                                                                CommandParameter="{Binding}"/>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                        <Button Classes="tool" Command="{Binding CheckPackUpdatesCommand}" IsEnabled="{Binding !IsCheckingPackUpdates}"
+                                                                ToolTip.Tip="{DynamicResource Packs_CheckUpdatesHint}">
+                                                            <StackPanel>
+                                                                <PathIcon Data="{StaticResource IconUpdate}"/>
+                                                                <TextBlock Classes="wide-only" Text="{DynamicResource Mods_CheckUpdates}"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="tool" Command="{Binding OpenShaderPacksFolderCommand}"
+                                                                ToolTip.Tip="{DynamicResource Shaders_OpenFolder}">
+                                                            <StackPanel>
+                                                                <PathIcon Data="{StaticResource IconFolder}"/>
+                                                                <TextBlock Classes="wide-only" Text="{DynamicResource Shaders_OpenFolder}"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="accent-soft tool" Command="{Binding AddShadersCommand}">
+                                                            <StackPanel>
+                                                                <PathIcon Data="{StaticResource IconPlus}"/>
+                                                                <TextBlock Text="{DynamicResource Shaders_AddButton}"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8"
+                                                      IsVisible="{Binding PackUpdatesSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                                    <ProgressBar IsIndeterminate="True" Width="60" Height="3" VerticalAlignment="Center" IsVisible="{Binding IsCheckingPackUpdates}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding PackUpdatesSummary}" Classes="gold" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                </Grid>
+
+                                                <!-- Shaders without Iris or Oculus are files in a folder; say so once, up top. -->
+                                                <Border Classes="panel inset" Padding="14,10" IsVisible="{Binding !HasShaderLoader}">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                        <PathIcon Data="{StaticResource IconWarning}" Classes="small gold" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding ShaderLoaderMissingText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                        <Button Grid.Column="2" Classes="accent-soft small" Content="{Binding FindShaderLoaderLabel}" VerticalAlignment="Center"
+                                                                Command="{Binding FindShaderLoaderCommand}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </StackPanel>
+
+                                            <!-- With nothing here yet the server's panel stands above the empty state, and both scroll;
+                                                 otherwise the panel heads the list. -->
+                                            <ScrollViewer Grid.Row="1" IsVisible="{Binding HasNoShaderPacks}">
+                                                <StackPanel>
+                                                    <ContentControl Margin="18,10,18,0" Content="{Binding}" ContentTemplate="{StaticResource ServerShadersPanel}"/>
+                                                    <StackPanel Classes="empty">
+                                                        <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconStar}"/></Border>
+                                                        <TextBlock Classes="sub" Text="{DynamicResource Shaders_Empty}"/>
+                                                        <Button Classes="accent-soft" Command="{Binding AddShadersCommand}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12"/>
+                                                                <TextBlock Text="{DynamicResource Shaders_AddButton}" FontWeight="Bold"/>
+                                                            </StackPanel>
+                                                        </Button>
                                                     </StackPanel>
                                                 </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Grid>
+                                            </ScrollViewer>
+
+                                            <ScrollViewer Grid.Row="1" Margin="6,8,6,6" IsVisible="{Binding !HasNoShaderPacks}">
+                                                <StackPanel>
+                                                    <ContentControl Margin="6,0,6,8" Content="{Binding}" ContentTemplate="{StaticResource ServerShadersPanel}"/>
+                                                    <!-- "No shaders" is a row like the others, so the choice reads as one list.
+                                                         The one the game will load is marked; any other has the button that
+                                                         makes it the one. -->
+                                                    <Border Classes="row first" Classes.selected="{Binding NoShaderActive}">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                            <Border Classes="icon-tile" Background="{DynamicResource FieldBrush}">
+                                                                <PathIcon Data="{StaticResource IconClose}" Classes="small" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                <TextBlock Classes="strong" Text="{DynamicResource Shaders_None}"/>
+                                                                <TextBlock Classes="sub" Text="{DynamicResource Shaders_NoneHint}" TextTrimming="CharacterEllipsis"/>
+                                                            </StackPanel>
+                                                            <Border Grid.Column="2" Classes="chip accent" Padding="10,4" Margin="0,0,42,0" IsVisible="{Binding NoShaderActive}">
+                                                                <TextBlock Text="{DynamicResource Shaders_Active}"/>
+                                                            </Border>
+                                                            <Button Grid.Column="2" Classes="small" Content="{DynamicResource Shaders_Activate}" Margin="0,0,42,0"
+                                                                    VerticalAlignment="Center"
+                                                                    IsVisible="{Binding !NoShaderActive}" IsEnabled="{Binding CanEditPacks}"
+                                                                    Command="{Binding DisableShadersCommand}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                    <ItemsControl ItemsSource="{Binding ShaderPacks}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:ShaderPackItem">
+                                                                <Border Classes="row" Classes.selected="{Binding IsActive}">
+                                                                    <Border.ContextMenu>
+                                                                        <ContextMenu>
+                                                                            <MenuItem Header="{DynamicResource Mods_UpdateMenu}" IsVisible="{Binding HasUpdate}"
+                                                                                      Tag="update" Click="OnRowMenuClick"/>
+                                                                            <MenuItem Header="{DynamicResource Mods_ShowFile}" Tag="file" Click="OnRowMenuClick"/>
+                                                                            <MenuItem Header="{Binding PreviousLabel}"
+                                                                                      IsVisible="{Binding HasPrevious}"
+                                                                                      Command="{Binding RestorePreviousCommand}"
+                                                                                      CommandParameter="{Binding}"/>
+                                                                            <MenuItem Header="{DynamicResource Packs_OnModrinth}" IsVisible="{Binding HasModrinthPage}"
+                                                                                      Tag="page" Click="OnRowMenuClick"/>
+                                                                            <Separator/>
+                                                                            <MenuItem Classes="danger" Header="{DynamicResource Mods_DeleteFromBuild}"
+                                                                                      Tag="delete" Click="OnRowMenuClick"/>
+                                                                        </ContextMenu>
+                                                                    </Border.ContextMenu>
+                                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                                                                        <Border Classes="icon-tile" Background="{DynamicResource FieldBrush}">
+                                                                            <!-- In a panel: as the tile's own child the icon would take the
+                                                                                 white of a coloured tile, and this tile is the field's colour. -->
+                                                                            <Panel>
+                                                                                <PathIcon Data="{StaticResource IconStar}" Classes="small" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                                            </Panel>
+                                                                        </Border>
+                                                                        <Grid Grid.Column="1" RowDefinitions="Auto,Auto" VerticalAlignment="Center">
+                                                                            <TextBlock Classes="strong" Text="{Binding Name}"
+                                                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileName}"/>
+                                                                            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
+                                                                                <TextBlock Classes="sub" Text="{DynamicResource Builds_TagCatalog}" IsVisible="{Binding IsCatalog}"
+                                                                                           ToolTip.Tip="{DynamicResource Mods_CatalogPinnedHint}"/>
+                                                                                <TextBlock Classes="sub" Text="·" IsVisible="{Binding IsCatalog}"/>
+                                                                                <TextBlock Classes="sub"
+                                                                                           Text="{Binding Size, Converter={x:Static conv:FileSizeConverter.Instance}}"/>
+                                                                            </StackPanel>
+                                                                        </Grid>
+                                                                        <StackPanel Grid.Column="2" Classes="reveal" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                                            <Button Classes="icon" IsVisible="{Binding HasModrinthPage}"
+                                                                                    ToolTip.Tip="{DynamicResource Packs_OnModrinth}"
+                                                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).OpenShaderOnModrinthCommand}"
+                                                                                    CommandParameter="{Binding}">
+                                                                                <PathIcon Data="{StaticResource IconOpenExternal}"/>
+                                                                            </Button>
+                                                                            <Button Classes="icon" ToolTip.Tip="{DynamicResource Mods_ShowFile}"
+                                                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ShowContentFileCommand}"
+                                                                                    CommandParameter="{Binding}">
+                                                                                <PathIcon Data="{StaticResource IconFolder}"/>
+                                                                            </Button>
+                                                                            <Button Classes="icon more" ToolTip.Tip="{DynamicResource Builds_More}" Click="OnRowMoreClick">
+                                                                                <PathIcon Data="{StaticResource IconDots}"/>
+                                                                            </Button>
+                                                                        </StackPanel>
+                                                                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                                            <Button Classes="plain chip-button" IsVisible="{Binding HasUpdate}"
+                                                                                    ToolTip.Tip="{DynamicResource Packs_UpdateOne}"
+                                                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UpdateShaderCommand}"
+                                                                                    CommandParameter="{Binding}">
+                                                                                <Border Classes="chip warn" Padding="10,4">
+                                                                                    <TextBlock Text="{Binding UpdateLabel}"/>
+                                                                                </Border>
+                                                                            </Button>
+                                                                            <ProgressBar IsIndeterminate="True" Width="40" Height="3" VerticalAlignment="Center"
+                                                                                         IsVisible="{Binding IsUpdating}"/>
+                                                                        </StackPanel>
+                                                                        <!-- One shader at a time: making one active takes the mark from the other. -->
+                                                                        <Border Grid.Column="4" Classes="chip accent" Padding="10,4" IsVisible="{Binding IsActive}">
+                                                                            <TextBlock Text="{DynamicResource Shaders_Active}"/>
+                                                                        </Border>
+                                                                        <Button Grid.Column="4" Classes="small" Content="{DynamicResource Shaders_Activate}"
+                                                                                VerticalAlignment="Center"
+                                                                                IsVisible="{Binding IsNotActive}"
+                                                                                IsEnabled="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CanEditPacks}"
+                                                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).ActivateShaderCommand}"
+                                                                                CommandParameter="{Binding}"/>
+                                                                        <Button Grid.Column="5" Classes="icon icon-danger" VerticalAlignment="Center"
+                                                                                ToolTip.Tip="{DynamicResource Shaders_Delete}"
+                                                                                IsEnabled="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CanEditPacks}"
+                                                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteShaderCommand}"
+                                                                                CommandParameter="{Binding}">
+                                                                            <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11"/>
+                                                                        </Button>
+                                                                    </Grid>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
+
+                            <!-- ======== Screenshots of the build ======== -->
+                            <ContentControl Content="{Binding}" IsVisible="{Binding IsBuildScreenshots}" controls:Reveal.OnVisible="True"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="vm:MainWindowViewModel">
+                                        <Grid RowDefinitions="Auto,*">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="18,14,18,0">
+                                                <TextBlock Classes="muted" Text="{DynamicResource Shots_Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="1" Classes="tool" Command="{Binding OpenScreenshotsFolderCommand}">
+                                                    <StackPanel>
+                                                        <PathIcon Data="{StaticResource IconFolder}"/>
+                                                        <TextBlock Text="{DynamicResource Shots_OpenFolder}"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+
+                                            <StackPanel Grid.Row="1" Classes="empty" IsVisible="{Binding HasNoScreenshots}">
+                                                <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconGlobe}"/></Border>
+                                                <TextBlock Classes="sub" Text="{DynamicResource Shots_Empty}"/>
+                                                <Button Command="{Binding OpenScreenshotsFolderCommand}" Content="{DynamicResource Shots_OpenFolder}"/>
+                                            </StackPanel>
+
+                                            <ScrollViewer Grid.Row="1" Margin="0,12,4,6" IsVisible="{Binding !HasNoScreenshots}">
+                                                <ItemsControl ItemsSource="{Binding Screenshots}" VerticalAlignment="Top" Margin="18,0,14,12">
+                                                    <!-- Three on a line in the default window; the grid counts by the width it has. -->
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <controls:TileGrid ColumnSpacing="16" RowSpacing="18" MinTileWidth="210"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:ScreenshotItem">
+                                                            <StackPanel Spacing="8" Background="Transparent" VerticalAlignment="Top">
+                                                                <StackPanel.ContextMenu>
+                                                                    <ContextMenu>
+                                                                        <MenuItem Header="{DynamicResource Shots_Open}" Tag="open" Click="OnRowMenuClick"/>
+                                                                        <MenuItem Header="{DynamicResource Shots_Copy}" Tag="copy" Click="OnRowMenuClick"/>
+                                                                        <Separator/>
+                                                                        <MenuItem Classes="danger" Header="{DynamicResource Shots_Delete}" Tag="delete" Click="OnRowMenuClick"/>
+                                                                    </ContextMenu>
+                                                                </StackPanel.ContextMenu>
+                                                                <!-- The picture is the button: a click opens it full size. -->
+                                                                <Button Classes="plain" Padding="0" CornerRadius="12" Cursor="Hand"
+                                                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                                        ToolTip.Tip="{DynamicResource Shots_Open}"
+                                                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).OpenScreenshotCommand}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <Border Height="128" CornerRadius="12" Background="{DynamicResource FieldBrush}" ClipToBounds="True"
+                                                                            BorderBrush="{DynamicResource PanelEdgeBrush}" BorderThickness="1">
+                                                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                                                                    </Border>
+                                                                </Button>
+                                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding !IsConfirmingDelete}">
+                                                                    <StackPanel VerticalAlignment="Center">
+                                                                        <TextBlock Classes="strong" Text="{Binding DateLabel}" TextTrimming="CharacterEllipsis"/>
+                                                                        <TextBlock Classes="sub"
+                                                                                   Text="{Binding Size, Converter={x:Static conv:FileSizeConverter.Instance}}"/>
+                                                                    </StackPanel>
+                                                                    <Button Grid.Column="1" Classes="icon" VerticalAlignment="Center"
+                                                                            ToolTip.Tip="{DynamicResource Shots_Copy}"
+                                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CopyScreenshotCommand}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <PathIcon Data="{StaticResource IconCopy}"/>
+                                                                    </Button>
+                                                                    <Button Grid.Column="2" Classes="icon icon-danger" VerticalAlignment="Center"
+                                                                            ToolTip.Tip="{DynamicResource Shots_Delete}"
+                                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteScreenshotCommand}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <PathIcon Data="{StaticResource IconClose}" Width="11" Height="11"/>
+                                                                    </Button>
+                                                                </Grid>
+                                                                <!-- Delete asks once, right here; the answer is the second click. -->
+                                                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingDelete}">
+                                                                    <Button Classes="danger small" Content="{DynamicResource Shots_DeleteConfirm}"
+                                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DeleteScreenshotCommand}"
+                                                                            CommandParameter="{Binding}"/>
+                                                                    <Button Classes="small" Content="{DynamicResource Common_Cancel}"
+                                                                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CancelDeleteScreenshotCommand}"
+                                                                            CommandParameter="{Binding}"/>
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
 
                             <!-- ======== Worlds of the build: a view of its own ======== -->
-                            <pages:WorldsView IsVisible="{Binding IsBuildWorlds}" controls:Reveal.OnVisible="True"/>
+                            <ContentControl HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            Content="{Binding}" controls:Reveal.OnVisible="True" IsVisible="{Binding IsBuildWorlds}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="vm:MainWindowViewModel">
+                                        <pages:WorldsView/>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
 
                             <!-- ======== The catalog: a view of its own, with the way back ======== -->
-                            <pages:BuildCatalogView IsVisible="{Binding IsBuildCatalog}" controls:Reveal.OnVisible="True"/>
+                            <ContentControl HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            Content="{Binding}" controls:Reveal.OnVisible="True" IsVisible="{Binding IsBuildCatalog}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="vm:MainWindowViewModel">
+                                        <pages:BuildCatalogView/>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
                         </Panel>
                     </Grid>
                 </Border>
@@ -1660,7 +1689,21 @@
         </Grid>
 
         <!-- Import from other launchers, the new build, the build's settings. -->
-        <pages:BuildDialogs/>
+        <ContentControl HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                        Content="{Binding}" controls:Reveal.OnVisible="True">
+            <ContentControl.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                    <Binding Path="IsImportOpen"/>
+                    <Binding Path="IsNewBuildOpen"/>
+                    <Binding Path="IsBuildSettingsOpen"/>
+                </MultiBinding>
+            </ContentControl.IsVisible>
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:MainWindowViewModel">
+                    <pages:BuildDialogs/>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
 
         <!-- Where a dragged file will land. Not hit-testable: the drop goes to the page. -->
         <Border IsVisible="{Binding IsDropHover}" IsHitTestVisible="False" Margin="18"

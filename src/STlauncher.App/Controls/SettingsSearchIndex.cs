@@ -24,12 +24,12 @@ public static class SettingsSearchIndex
 {
     public static IReadOnlyList<SettingsSearchEntry> Entries { get; } = new SettingsSearchEntry[]
     {
-        // Game
         new("Perf_Title", "Settings_TabGame", "производительность графика фпс fps лаги тормозит оптимизация качество performance graphics preset lag"),
+        new("Boost_Title", "Settings_TabGame", "ускорение моды фпс sodium lithium fps boost speed mods"),
         new("Settings_MemoryTitle", "Settings_TabGame", "память ram озу оперативка оперативная гб мб memory gb mb xmx heap"),
         new("Settings_ResolutionTitle", "Settings_TabGame", "разрешение окно размер экран ширина высота полный resolution window size width height fullscreen"),
+        new("Settings_DiscreteGpu", "Settings_TabGame", "видеокарта дискретная графика ноутбук gpu nvidia amd radeon geforce graphics card laptop"),
 
-        // Look
         new("Settings_Theme", "Settings_SectionLook", "тема темная светлая ночная дневная theme dark light night"),
         new("Settings_Accent", "Settings_SectionLook", "цвет акцент оформление красный синий color colour accent"),
         new("Settings_Language", "Settings_SectionLook", "язык русский английский перевод language russian english locale"),
@@ -38,28 +38,29 @@ public static class SettingsSearchIndex
         new("Settings_AnimatedBackground", "Settings_SectionLook", "фон анимация искры живой background animation embers"),
         new("Settings_SeasonalLook", "Settings_SectionLook", "хэллоуин праздник тыква новый год сезон halloween holiday season"),
 
-        // Launcher
         new("Settings_AfterLaunch", "Settings_SectionLauncher", "после запуска закрывать сворачивать скрывать трей after launch close hide minimize tray"),
         new("Settings_ModUpdateOffers", "Settings_SectionLauncher", "обновления модов предлагать напоминать проверять mod updates offer remind check"),
-        new("Settings_DiscordPresence", "Settings_SectionLauncher", "дискорд статус активность discord presence status rpc"),
-        new("Settings_StreamerMode", "Settings_SectionLauncher", "стрим стример твич трансляция obs скрыть ник адрес код приватность streamer stream twitch hide nickname address privacy"),
         new("Settings_PrepareAhead", "Settings_SectionLauncher", "заранее подготовка скачивать фон трей лимитное prepare advance download background tray metered"),
-        new("Settings_UsageStats", "Settings_SectionLauncher", "статистика телеметрия анонимно приватность данные statistics telemetry privacy analytics"),
-        new("Settings_BackupsTitle", "Settings_SectionLauncher", "бэкап бекап резервная копия копии сохранения миры восстановить откат backup restore saves worlds"),
+        new("Settings_Versions", "Settings_SectionLauncher", "версии снапшоты снапшот старые альфа бета versions snapshots old alpha beta"),
+        new("Settings_ExtraArgs", "Settings_SectionLauncher", "аргументы параметры запуска ключи arguments args launch options flags"),
 
-        // More
-        new("Settings_DataFolder", "Settings_SectionMore", "папка данных диск место перенести переместить путь хранение data folder directory disk drive move location storage"),
-        new("Settings_SharedFiles", "Settings_SectionMore", "общие файлы место диск дубликаты очистка освободить shared files disk space duplicates cleanup dedupe"),
-        new("Settings_GameDirectory", "Settings_SectionMore", "папка игры сборки minecraft каталог открыть game folder directory instance open"),
-        new("Settings_Versions", "Settings_SectionMore", "версии снапшоты снапшот старые альфа бета versions snapshots old alpha beta"),
-        new("Settings_ExtraArgs", "Settings_SectionMore", "аргументы параметры запуска ключи arguments args launch options flags"),
-        new("Settings_NetworkCheck", "Settings_SectionMore", "сеть интернет соединение прокси впн не скачивается загрузка network internet connection proxy vpn download"),
-        new("Report_Title", "Settings_SectionMore", "отчет поддержка помощь логи журнал админ ошибка report support help logs admin bug"),
-        new("Settings_DiscreteGpu", "Settings_SectionMore", "видеокарта дискретная графика ноутбук gpu nvidia amd radeon geforce graphics card laptop"),
-        new("Settings_ForceUpdate", "Settings_SectionMore", "перекачать переустановить файлы игры починить проверить redownload reinstall repair verify files"),
-        new("Settings_DevConsole", "Settings_SectionMore", "консоль разработчика лог журнал java джава обновления console developer log debug updates"),
+        new("Settings_DiscordPresence", "Settings_SectionPrivacy", "дискорд статус активность discord presence status rpc"),
+        new("Settings_StreamerMode", "Settings_SectionPrivacy", "стрим стример твич трансляция obs скрыть ник адрес код приватность streamer stream twitch hide nickname address privacy"),
+        new("Settings_UsageStats", "Settings_SectionPrivacy", "статистика телеметрия анонимно приватность данные statistics telemetry privacy analytics"),
 
-        // For developers
+        new("Settings_DataFolder", "Settings_SectionStorage", "папка данных диск место перенести переместить путь хранение data folder directory disk drive move location storage"),
+        new("Settings_GameDirectory", "Settings_SectionStorage", "папка игры сборки minecraft каталог открыть game folder directory instance open"),
+        new("Settings_SharedFiles", "Settings_SectionStorage", "общие файлы место диск дубликаты очистка освободить shared files disk space duplicates cleanup dedupe"),
+        new("Settings_SharedFilesClean", "Settings_SectionStorage", "освободить место очистка диска free space cleanup"),
+
+        new("Settings_BackupsTitle", "Settings_Backups", "бэкап бекап резервная копия копии сохранения миры восстановить откат backup restore saves worlds"),
+
+        new("Lag_Title", "Settings_SectionDiagnostics", "пинг задержка лагает лаги тормозит lag ping latency slow"),
+        new("Settings_NetworkCheck", "Settings_SectionDiagnostics", "сеть интернет соединение прокси впн не скачивается загрузка network internet connection proxy vpn download"),
+        new("Report_Title", "Settings_SectionDiagnostics", "отчет поддержка помощь логи журнал админ ошибка report support help logs admin bug"),
+        new("Settings_ForceUpdate", "Settings_SectionDiagnostics", "перекачать переустановить файлы игры починить проверить redownload reinstall repair verify files"),
+        new("Settings_DevConsole", "Settings_SectionDiagnostics", "консоль разработчика лог журнал java джава обновления console developer log debug updates"),
+
         new("Settings_TabJava", "Settings_Advanced", "java джава ява jdk jre jvm", Developer: true),
         new("Settings_Updates", "Settings_Advanced", "обновление обновить версия лаунчера update upgrade version release", Developer: true)
     };

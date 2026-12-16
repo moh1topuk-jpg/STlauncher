@@ -36,24 +36,18 @@ public enum SkinSource
 /// Fetches player skins as full textures, which both the face avatar and the 3D viewer
 /// are drawn from.
 /// </summary>
-/// <remarks>
-/// Skins used to come from one site, as a pre-rendered face, with a five-minute timeout
-/// inherited from the shared HttpClient and a fallback that needed the same site to be
-/// up. When that site was slow or unreachable the avatar simply stayed empty. Now three
-/// sources are tried in turn with a short timeout each, the last good texture is kept on
-/// disk, and the default Steve ships inside the launcher so there is always something
-/// to show.
-/// </remarks>
+/// <remarks>Keep the priority of explicit skin systems. In Auto, slow requests
+/// overlap with the next provider. Mirrors never populate the persistent cache.</remarks>
 public sealed class SkinService
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
     /// <summary>A cached texture younger than this is not re-fetched.</summary>
-    private static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(12);
+    private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(10);
 
     private readonly HttpClient _http;
     private readonly string _cacheDirectory;
-    private readonly ConcurrentDictionary<string, PlayerSkin> _memory = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (PlayerSkin Skin, DateTime Until)> _memory = new(StringComparer.OrdinalIgnoreCase);
     private PlayerSkin? _default;
     private PlayerSkin? _worn;
     private string? _wornId;
@@ -145,7 +139,7 @@ public sealed class SkinService
     /// One system to ask, or Auto for the launcher's own order. A player with a skin in
     /// several systems picks which one the launcher shows.
     /// </param>
-    public async Task<PlayerSkin> GetSkinAsync(string username, SkinSource source = SkinSource.Auto, CancellationToken cancellationToken = default)
+    public async Task<PlayerSkin> GetSkinAsync(string username, SkinSource source = SkinSource.Auto, CancellationToken cancellationToken = default, bool refresh = false)
     {
         // A skin from the library is worn whatever the name is, and asks nobody.
         if (source == SkinSource.Library)
@@ -153,31 +147,17 @@ public sealed class SkinService
             return WornLibrarySkin ?? Default;
         }
 
-        if (string.IsNullOrWhiteSpace(username))
-        {
-            return Default;
-        }
-
-        var key = source == SkinSource.Auto ? username : $"{username}@{source}";
-
-        if (_memory.TryGetValue(key, out var cached))
-        {
-            return cached;
-        }
-
+        username = username?.Trim() ?? string.Empty;
+        if (!STlauncher.Core.Auth.OfflineAuth.IsValidUsername(username)) return Default;
+        cancellationToken.ThrowIfCancellationRequested();
+        var key = Key(username, source);
         var cachePath = Path.Combine(_cacheDirectory, SafeFileName(key) + ".png");
-
-        // Fresh enough on disk, and from a system that actually knows the name: no
-        // request at all. A cached copy from a mirror is not trusted here - mirrors
-        // answer any name with a Steve, and an older launcher saved those as if they
-        // were the player's skin. That is how a name TLauncher knows kept showing Steve.
-        if (LoadCached(cachePath, CacheLifetime) is { } fresh && IsTrustedSource(fresh.Source))
-        {
-            return Remember(key, fresh);
-        }
+        if (!refresh && (TryFresh(username, source) ?? ReadFresh(key, cachePath)) is { } cached)
+            return cached;
 
         var fetched = await FetchAsync(username, source, cancellationToken).ConfigureAwait(false);
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (fetched is { } found && TryDecode(found.Bytes, found.Slim, found.Source) is { } skin)
         {
             if (IsTrustedSource(found.Source))
@@ -185,7 +165,7 @@ public sealed class SkinService
                 SaveCached(cachePath, found.Bytes, found.Slim, found.Source);
             }
 
-            return Remember(key, skin);
+            return IsTrustedSource(found.Source) ? Remember(key, skin, DateTime.UtcNow) : skin;
         }
 
         // Nothing reachable: the last skin we saw for this name beats a stranger's face.
@@ -208,35 +188,35 @@ public sealed class SkinService
     /// </summary>
     public PlayerSkin? PeekCached(string username, SkinSource source = SkinSource.Auto)
     {
-        if (source == SkinSource.Library)
-        {
-            return WornLibrarySkin;
-        }
+        if (source == SkinSource.Library) return WornLibrarySkin;
+        username = username?.Trim() ?? string.Empty;
+        if (!STlauncher.Core.Auth.OfflineAuth.IsValidUsername(username)) return null;
+        var key = Key(username, source);
+        if (_memory.TryGetValue(key, out var cached)) return cached.Skin;
 
-        if (string.IsNullOrWhiteSpace(username))
-        {
-            return null;
-        }
-
-        var key = source == SkinSource.Auto ? username : $"{username}@{source}";
-
-        if (_memory.TryGetValue(key, out var cached))
-        {
-            return cached;
-        }
-
-        var cachePath = Path.Combine(_cacheDirectory, SafeFileName(key) + ".png");
-        var stored = LoadCached(cachePath, TimeSpan.MaxValue);
-        return stored is not null && IsTrustedSource(stored.Source) ? stored : null;
+        var path = Path.Combine(_cacheDirectory, SafeFileName(key) + ".png");
+        if (LoadCached(path, TimeSpan.MaxValue) is not { } stored || !IsTrustedSource(stored.Source)) return null;
+        return Remember(key, stored, File.GetLastWriteTimeUtc(path));
     }
 
-    /// <summary>Systems that answer only for names they know. Mirrors invent a Steve for the rest.</summary>
+    private static string Key(string username, SkinSource source) =>
+        source == SkinSource.Auto ? username : $"{username}@{source}";
+
+    public PlayerSkin? TryFresh(string username, SkinSource source) =>
+        _memory.TryGetValue(Key(username, source), out var hit) && hit.Until > DateTime.UtcNow ? hit.Skin : null;
+
+    private PlayerSkin? ReadFresh(string key, string path) =>
+        LoadCached(path, CacheLifetime) is { } skin && IsTrustedSource(skin.Source)
+            ? Remember(key, skin, File.GetLastWriteTimeUtc(path)) : null;
+
     private static bool IsTrustedSource(string? source)
         => source is "Mojang" or "TLauncher" or "ely.by";
 
-    private PlayerSkin Remember(string key, PlayerSkin skin)
+    private PlayerSkin Remember(string key, PlayerSkin skin, DateTime savedAt)
     {
-        _memory[key] = skin;
+        if (_memory.Count >= 32)
+            _memory.TryRemove(_memory.MinBy(pair => pair.Value.Until).Key, out _);
+        _memory[key] = (skin, savedAt + CacheLifetime);
         return skin;
     }
 
@@ -258,61 +238,81 @@ public sealed class SkinService
     {
         var name = Uri.EscapeDataString(username);
 
-        switch (source)
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(5));
+        var token = budget.Token;
+        Task<Fetched?> TLauncher(CancellationToken ct) => FetchFromTextureJsonAsync(
+            $"https://auth.tlauncher.org/skin/profile/texture/login/{name}", "TLauncher", ct);
+        Task<Fetched?> Ely(CancellationToken ct) => FetchFromTextureJsonAsync(
+            $"http://skinsystem.ely.by/textures/{name}", "ely.by", ct);
+
+        try
         {
-            case SkinSource.Mojang:
-                return (await FetchFromMojangAsync(name, cancellationToken).ConfigureAwait(false)).Skin;
-            case SkinSource.TLauncher:
-                return await FetchFromTextureJsonAsync(
-                    $"https://auth.tlauncher.org/skin/profile/texture/login/{name}", "TLauncher", cancellationToken).ConfigureAwait(false);
-            case SkinSource.ElyBy:
-                return await FetchFromTextureJsonAsync(
-                    $"http://skinsystem.ely.by/textures/{name}", "ely.by", cancellationToken).ConfigureAwait(false);
+            if (source == SkinSource.Mojang) return (await FetchFromMojangAsync(name, token).ConfigureAwait(false)).Skin;
+            if (source == SkinSource.TLauncher) return await TLauncher(token).ConfigureAwait(false);
+            if (source == SkinSource.ElyBy) return await Ely(token).ConfigureAwait(false);
+
+            // Give each authority a head start. A quick hit avoids sending the name
+            // elsewhere. A stalled authority cannot consume every later provider's time.
+            var official = TimedMojangAsync(name, token);
+            await Task.WhenAny(official, Task.Delay(300, token)).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (official.IsCompletedSuccessfully && official.Result.Skin is { } early) return early;
+
+            var tl = TimedSkinAsync(TLauncher, token);
+            var ely = AfterTLauncherAsync();
+            var (mojang, known) = await official.ConfigureAwait(false);
+            if (mojang is not null) return mojang;
+            if (await tl.ConfigureAwait(false) is { } second) return second;
+            if (await ely.ConfigureAwait(false) is { } third) return third;
+            if (known == false) return null;
+
+            foreach (var mirror in new[] { "minotar.net", "mc-heads.net" })
+            {
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+                limit.CancelAfter(850);
+                try
+                {
+                    if (await GetBytesAsync($"https://{mirror}/skin/{name}", limit.Token).ConfigureAwait(false) is { } bytes)
+                        return new Fetched(bytes, null, mirror.Split('.')[0]);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+            }
+            return null;
+
+            async Task<Fetched?> AfterTLauncherAsync()
+            {
+                await Task.WhenAny(tl, Task.Delay(300, token)).ConfigureAwait(false);
+                if (token.IsCancellationRequested || (tl.IsCompletedSuccessfully && tl.Result is not null)) return null;
+                return await TimedSkinAsync(Ely, token).ConfigureAwait(false);
+            }
         }
-
-        var (mojang, mojangKnowsTheName) = await FetchFromMojangAsync(name, cancellationToken).ConfigureAwait(false);
-
-        if (mojang is not null)
-        {
-            return mojang;
-        }
-
-        var tlauncher = await FetchFromTextureJsonAsync(
-            $"https://auth.tlauncher.org/skin/profile/texture/login/{name}", "TLauncher", cancellationToken).ConfigureAwait(false);
-
-        if (tlauncher is not null)
-        {
-            return tlauncher;
-        }
-
-        var ely = await FetchFromTextureJsonAsync(
-            $"http://skinsystem.ely.by/textures/{name}", "ely.by", cancellationToken).ConfigureAwait(false);
-
-        if (ely is not null)
-        {
-            return ely;
-        }
-
-        if (mojangKnowsTheName == false)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return null;
         }
-
-        var mirror = await GetBytesAsync($"https://minotar.net/skin/{name}", cancellationToken).ConfigureAwait(false);
-
-        if (mirror is not null)
+        finally
         {
-            return new Fetched(mirror, null, "minotar");
+            budget.Cancel();
         }
-
-        mirror = await GetBytesAsync($"https://mc-heads.net/skin/{name}", cancellationToken).ConfigureAwait(false);
-        return mirror is null ? null : new Fetched(mirror, null, "mc-heads");
     }
 
-    /// <summary>
-    /// Mojang's own answer. The second value says whether Mojang recognised the name:
-    /// true, false, or null when it could not be asked at all.
-    /// </summary>
+    private async Task<(Fetched? Skin, bool? Known)> TimedMojangAsync(string name, CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(2200);
+        try { return await FetchFromMojangAsync(name, limit.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { return (null, null); }
+    }
+
+    private static async Task<Fetched?> TimedSkinAsync(Func<CancellationToken, Task<Fetched?>> fetch, CancellationToken token)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(2200);
+        try { return await fetch(limit.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { return null; }
+    }
+
     private async Task<(Fetched? Skin, bool? Known)> FetchFromMojangAsync(string name, CancellationToken cancellationToken)
     {
         try
@@ -441,9 +441,11 @@ public sealed class SkinService
 
     /// <summary>One request with its own short timeout; any failure is simply "not here".</summary>
     private async Task<byte[]?> GetBytesAsync(string url, CancellationToken cancellationToken)
-        => (await GetBytesWithStatusAsync(url, cancellationToken).ConfigureAwait(false)).Bytes;
+    {
+        var (bytes, _) = await GetBytesWithStatusAsync(url, cancellationToken).ConfigureAwait(false);
+        return bytes is not null && SkinFile.IsPreviewTexture(bytes) ? bytes : null;
+    }
 
-    /// <summary>The same, keeping the status: a 404 and a dropped connection mean different things.</summary>
     private async Task<(byte[]? Bytes, int? Status)> GetBytesWithStatusAsync(string url, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -595,13 +597,22 @@ public sealed class SkinService
     {
         try
         {
+            if (!SkinFile.IsPreviewTexture(bytes)) return null;
             using var stream = new MemoryStream(bytes);
             var bitmap = new Bitmap(stream);
+            if (bitmap.PixelSize.Width > 64)
+            {
+                using var original = bitmap;
+                var height = original.PixelSize.Height == original.PixelSize.Width ? 64 : 32;
+                bitmap = original.CreateScaledBitmap(new Avalonia.PixelSize(64, height),
+                    BitmapInterpolationMode.None);
+            }
 
             // A skin is 64 wide; anything else is an error page or a placeholder image.
-            return bitmap.PixelSize.Width == 64 && bitmap.PixelSize.Height is 32 or 64
-                ? new PlayerSkin(bitmap, isDefault: false, slim) { Source = source }
-                : null;
+            if (bitmap.PixelSize.Width == 64 && bitmap.PixelSize.Height is 32 or 64)
+                return new PlayerSkin(bitmap, isDefault: false, slim) { Source = source };
+            bitmap.Dispose();
+            return null;
         }
         catch (Exception)
         {

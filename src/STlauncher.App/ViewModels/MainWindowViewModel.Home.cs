@@ -87,9 +87,19 @@ public partial class MainWindowViewModel
     {
         get
         {
-            if (!IsServerOnline)
+            if (_recentCount is { } reading)
             {
-                return Localize("Home_ServerQuiet", "not responding right now");
+                return Localize("Home_LastOnline", "{0} online at {1:HH:mm}", reading.Online, reading.At.ToLocalTime());
+            }
+
+            if (IsServerPending)
+            {
+                return Localize("Server_CheckingOnline", "Checking player count…");
+            }
+
+            if (IsServerOffline)
+            {
+                return Localize("Home_ServerQuiet", "Player count unavailable");
             }
 
             var online = Localize("Home_OnlineShort", "{0} online", ServerOnlineValue);

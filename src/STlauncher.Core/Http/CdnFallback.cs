@@ -293,11 +293,16 @@ public sealed class CdnFallbackHandler : DelegatingHandler
             return await base.SendAsync(Copy(request, mirrored), cancellationToken).ConfigureAwait(false);
         }
 
+        // An interactive search can afford a much shorter wait than a file download.
+        var timeout = url.Host == CdnFallback.ModrinthApiHost &&
+            url.AbsolutePath is "/v2/search" or "/v2/tag/category" &&
+            DirectAnswerTimeout > TimeSpan.FromSeconds(3)
+            ? TimeSpan.FromSeconds(3) : DirectAnswerTimeout;
         HttpResponseMessage direct;
 
         using (var patience = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
         {
-            patience.CancelAfter(DirectAnswerTimeout);
+            patience.CancelAfter(timeout);
 
             try
             {
@@ -307,7 +312,7 @@ public sealed class CdnFallbackHandler : DelegatingHandler
                                        (patience.IsCancellationRequested || CdnFallback.IsRouteFailure(ex)))
             {
                 var reason = patience.IsCancellationRequested && ex is OperationCanceledException
-                    ? "no answer in " + DirectAnswerTimeout.TotalSeconds.ToString("0") + " s"
+                    ? "no answer in " + timeout.TotalSeconds.ToString("0") + " s"
                     : NetworkFailures.Describe(NetworkFailures.Classify(ex));
 
                 HttpResponseMessage second;
@@ -322,7 +327,7 @@ public sealed class CdnFallbackHandler : DelegatingHandler
                     // the one that explains it, and the host is not marked.
                     if (ex is OperationCanceledException)
                     {
-                        throw new TimeoutException("No answer from " + url.Host + " in " + DirectAnswerTimeout.TotalSeconds.ToString("0") + " seconds.", ex);
+                        throw new TimeoutException("No answer from " + url.Host + " in " + timeout.TotalSeconds.ToString("0") + " seconds.", ex);
                     }
 
                     System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex).Throw();

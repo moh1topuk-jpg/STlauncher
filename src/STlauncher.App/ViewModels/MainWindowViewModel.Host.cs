@@ -473,7 +473,7 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private async Task StartHostServerAsync()
     {
-        if (SelectedHostServer is not { } server || IsHostBusy || IsHostCreateOpen)
+        if (IsMovingData || SelectedHostServer is not { } server || IsHostBusy || IsHostCreateOpen)
         {
             return;
         }

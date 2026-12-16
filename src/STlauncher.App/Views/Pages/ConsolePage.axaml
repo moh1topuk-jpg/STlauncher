@@ -30,18 +30,18 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid Margin="24,8,24,18" RowDefinitions="Auto,*" RowSpacing="14">
+    <Grid Margin="28,8,28,14" RowDefinitions="Auto,*" RowSpacing="14">
 
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <TextBlock Text="{DynamicResource Nav_Console}" Classes="page-title" VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button Classes="small" Click="OnCopyClick" ToolTip.Tip="{DynamicResource Console_CopyHint}">
+                <Button Classes="small" Click="OnCopyClick" IsEnabled="{Binding Console.Count}" ToolTip.Tip="{DynamicResource Console_CopyHint}">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <PathIcon Data="{StaticResource IconCopy}" Classes="small"/>
                         <TextBlock Text="{DynamicResource Console_Copy}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button Classes="small" Command="{Binding ClearConsoleCommand}">
+                <Button Classes="small" Command="{Binding ClearConsoleCommand}" IsEnabled="{Binding Console.Count}">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <PathIcon Data="{StaticResource IconSkinDelete}" Classes="small"/>
                         <TextBlock Text="{DynamicResource Console_Clear}" VerticalAlignment="Center"/>
@@ -68,7 +68,7 @@
                 </ListBox>
                 <StackPanel Classes="empty" IsVisible="{Binding !Console.Count}" IsHitTestVisible="False">
                     <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconConsole}"/></Border>
-                    <TextBlock Classes="sub" Text="{DynamicResource Console_Empty}"/>
+                    <TextBlock Classes="sub" Text="{DynamicResource Console_Empty}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Panel>
         </Border>

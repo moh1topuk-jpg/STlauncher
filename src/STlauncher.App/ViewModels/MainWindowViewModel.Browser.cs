@@ -223,7 +223,8 @@ public partial class MainWindowViewModel
         // The catalog is a detour among the tabs: its back button returns to the one it was opened from.
         if (value is not BuildTab.Catalog and not BuildTab.Settings)
         {
-            _tabBeforeCatalog = value;
+            TabBeforeCatalog = value;
+            OnPropertyChanged(nameof(CatalogBackLabel));
         }
 
         OnPropertyChanged(nameof(IsBuildMods));
@@ -393,12 +394,28 @@ public partial class MainWindowViewModel
 
     partial void OnIsBrowserBusyChanged(bool value)
     {
+        OnPropertyChanged(nameof(CanSearchCatalog));
         OnPropertyChanged(nameof(CanGoToPreviousPage));
         OnPropertyChanged(nameof(CanGoToNextPage));
     }
 
     private readonly Core.Diagnostics.SupersedingCancellation _browserDebounce = new();
     private bool _categoriesLoaded;
+    private readonly Core.Diagnostics.SupersedingCancellation _categoryRequests = new();
+    private CancellationTokenSource? _browserSearch;
+    private readonly Core.Diagnostics.SupersedingCancellation _pageImages = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSearchCatalog))]
+    private bool _isSearchingCatalog;
+
+    public bool CanSearchCatalog => !IsBrowserBusy || IsSearchingCatalog;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCatalogError))]
+    private string _catalogError = string.Empty;
+
+    public bool HasCatalogError => CatalogError.Length != 0;
 
     /// <summary>
     /// True when what the catalog would show is not what it holds: the build, its version
@@ -474,7 +491,11 @@ public partial class MainWindowViewModel
 
         try
         {
-            var categories = await LoadSourceCategoriesAsync();
+            var request = _categoryRequests.Next();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(request);
+            timeout.CancelAfter(TimeSpan.FromSeconds(9));
+            var categories = await LoadSourceCategoriesAsync(timeout.Token);
+            if (request.IsCancellationRequested) return;
 
             _restoringBrowserFilters = true;
 
@@ -543,6 +564,7 @@ public partial class MainWindowViewModel
     /// <summary>Re-translates the category and sort labels after a language change.</summary>
     public void ReloadLocalizedBrowserOptions()
     {
+        OnPropertyChanged(nameof(CatalogBackLabel));
         _categoriesLoaded = false;
 
         if (IsCatalogOnScreen)
@@ -568,8 +590,8 @@ public partial class MainWindowViewModel
         }
     }
 
-    [RelayCommand]
-    private Task SearchModsAsync() => LoadBrowserPageAsync(1);
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task SearchModsAsync() => LoadBrowserPageAsync(1, refresh: true);
 
     [RelayCommand]
     private Task NextBrowserPageAsync()
@@ -583,47 +605,69 @@ public partial class MainWindowViewModel
     /// Loads one page of the catalog. An empty query browses the whole category,
     /// which is why the catalog has content without pressing the search button.
     /// </summary>
-    private async Task LoadBrowserPageAsync(int page)
+    private async Task LoadBrowserPageAsync(int page, bool refresh = false)
     {
-        if (IsBrowserBusy)
+        // An installation owns the busy flag until it finishes. Searches, on the
+        // other hand, should never leave a newer query waiting behind an old one.
+        if (IsBrowserBusy && _browserSearch is null)
         {
+            _browserStale = true;
             return;
         }
 
-        // This load answers whatever was waiting: the catalog is up to date with the
-        // filters as they are now, and a reload still counting down would only repeat it.
-        _browserStale = false;
-        _browserDebounce.Next();
-
+        _browserStale = true;
+        _browserSearch?.Cancel();
+        _browserDebounce.Cancel();
+        _pageImages.Cancel();
+        CatalogError = string.Empty;
         if (!IsBuildConfigured)
         {
             ModBrowserItems.Clear();
             BrowserSummary = string.Empty;
             BrowserTotalPages = 1;
             IsBrowserEmpty = false;
+            _browserSearch = null;
+            IsBrowserBusy = false;
+            IsSearchingCatalog = false;
             return;
         }
 
+        _browserStale = false;
         var searching = EffectiveSource == BrowserSource.Modrinth
             ? Localize("Status_SearchingMods", "Searching Modrinth…")
             : Localize("Status_SearchingCatalog", "Searching the catalog…");
 
+        using var request = new CancellationTokenSource(TimeSpan.FromSeconds(9));
+        _browserSearch = request;
         try
         {
+            IsSearchingCatalog = true;
             IsBrowserBusy = true;
             IsBrowserEmpty = false;
+            ModBrowserItems.Clear();
+            BrowserSummary = string.Empty;
             Status = searching;
 
             var category = string.IsNullOrWhiteSpace(SelectedCategory?.Name) ? null : SelectedCategory!.Name;
             var offset = Math.Max(0, page - 1) * BrowserPageSize;
             var merged = EffectiveSource == BrowserSource.All;
 
-            var result = await SearchSourcesAsync(category, offset);
+            var query = ModSearchQuery;
+            var cache = EffectiveSource == BrowserSource.Modrinth && page == 1 &&
+                        string.IsNullOrEmpty(query) && category is null &&
+                        (SelectedModSort?.Value ?? "relevance") == "relevance"
+                ? new ModrinthPageCache(SelectedVersion!.Id, SelectedLoader, BrowserKind, BrowserPageSize)
+                : null;
+            var cached = cache is not null && !refresh
+                ? await Task.Run(() => cache.Read(_paths.Root), request.Token) : null;
+            request.Token.ThrowIfCancellationRequested();
+            var result = cached ?? await SearchSourcesAsync(query, category, offset, request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (cache is not null && cached is null)
+                _ = Task.Run(() => cache.Write(_paths.Root, result));
 
             BrowserPage = page;
             BrowserTotalPages = Math.Max(1, (int)Math.Ceiling(result.TotalHits / (double)BrowserPageSize));
-
-            ModBrowserItems.Clear();
 
             foreach (var item in result.Items)
             {
@@ -660,16 +704,31 @@ public partial class MainWindowViewModel
             }
 
             var pageItems = ModBrowserItems.ToList();
-            _ = LoadIconsAsync(pageItems);
-            _ = TranslateBrowserItemsAsync(pageItems);
+            if (cached is not null)
+                BrowserSummary += " · " + Localize("Catalog_CachedPage", "Showing cached results");
+            var images = _pageImages.Next();
+            _ = LoadIconsAsync(pageItems, images);
+            _ = TranslateBrowserItemsAsync(pageItems, images);
         }
         catch (Exception ex)
         {
-            Status = Localize("Error_SearchMods", "Mod search failed: {0}", ex.Message);
+            if (_browserSearch != request || (request.IsCancellationRequested && _browserStale)) return;
+            _browserStale = true;
+            CatalogError = ex is OperationCanceledException or TimeoutException
+                ? Localize("Catalog_Timeout", "The catalog took too long to respond. Try again.")
+                : Localize("Catalog_Unavailable", "Couldn't load the catalog. Check your connection and try again.");
+            AppendConsole($"[catalog] search failed: {ex.Message}");
+            if (Status == searching) Status = CatalogError;
         }
         finally
         {
-            IsBrowserBusy = false;
+            if (_browserSearch == request)
+            {
+                _browserSearch = null;
+                IsBrowserBusy = false;
+                IsSearchingCatalog = false;
+                if (Status == searching) Status = string.Empty;
+            }
         }
     }
 
@@ -701,68 +760,29 @@ public partial class MainWindowViewModel
         => target.Instance is null ? SelectedInstance is null : IsSelectedBuild(target.Instance);
 
     /// <summary>Re-runs the browser after the build or the filters change, with a short delay.</summary>
-    private void ScheduleBrowserReload(int delayMs = 350)
+    private void ScheduleBrowserReload(int delayMs = 150)
     {
-        // Filters change from the interface and, during start and build sync, from pool
-        // threads. Cancelling and disposing the previous source by hand let two such calls
-        // cancel one source twice, the second time after its disposal, and the
-        // ObjectDisposedException ended up in a task nobody watched.
-        var token = _browserDebounce.Next();
-
-        // Not on screen: remembered, and done when the catalog is opened.
-        if (!IsCatalogOnScreen)
+        if (!Dispatcher.UIThread.CheckAccess())
         {
-            _browserStale = true;
+            Dispatcher.UIThread.Post(() => ScheduleBrowserReload(delayMs));
             return;
         }
 
-        _ = Task.Run(async () =>
+        _browserStale = true;
+        _browserSearch?.Cancel();
+        var token = _browserDebounce.Next();
+        if (IsCatalogOnScreen) _ = ReloadAfterDelayAsync(delayMs, token);
+    }
+
+    private async Task ReloadAfterDelayAsync(int delayMs, CancellationToken token)
+    {
+        try
         {
-            try
-            {
-                await Task.Delay(delayMs, token);
-
-                // A newer request may have arrived while this one waited.
-                if (token.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                // LoadBrowserPageAsync bails out while another search is running. Dropping
-                // the reload there left the grid showing results for the previous version,
-                // so wait for the in-flight one to finish and then refresh.
-                for (var waited = 0; waited < 2000 && IsBrowserBusy; waited += 100)
-                {
-                    await Task.Delay(100, token);
-                }
-
-                if (token.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                await Dispatcher.UIThread.InvokeAsync(async () =>
-                {
-                    // Left while this was counting down: it waits for the next opening.
-                    if (!IsCatalogOnScreen)
-                    {
-                        _browserStale = true;
-                        return;
-                    }
-
-                    await LoadBrowserPageAsync(1);
-                });
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (Exception ex)
-            {
-                // Nobody awaits this task: a failure here would otherwise surface only as
-                // an "unobserved task" entry in the crash log, long after the fact.
-                AppendConsole($"[browser] reload failed: {ex.Message}");
-            }
-        });
+            if (delayMs > 0) await Task.Delay(delayMs, token);
+            if (!token.IsCancellationRequested && IsCatalogOnScreen) await LoadBrowserPageAsync(1);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { AppendConsole($"[browser] reload failed: {ex.Message}"); }
     }
 
     partial void OnSelectedCategoryChanged(ModCategoryOption? value)
@@ -860,6 +880,7 @@ public partial class MainWindowViewModel
         {
             item.IsInstalling = false;
             IsBrowserBusy = false;
+            if (_browserStale && IsCatalogOnScreen) ScheduleBrowserReload(0);
         }
 
         // Out here, after the busy flags are down: the panel has its own.
@@ -993,48 +1014,25 @@ public partial class MainWindowViewModel
         RaiseOpenedProjectActions();
     }
 
-    /// <summary>Drops records whose file is no longer on disk.</summary>
-    /// <param name="mods">The mods folder as just listed, when the caller has it; read here otherwise.</param>
-    private void ReconcileInstalledMods(IReadOnlyList<InstalledMod>? mods = null)
+    private async Task LoadIconsAsync(IReadOnlyList<ModBrowserItem> items, CancellationToken token)
     {
-        if (SelectedInstance is null)
+        try
         {
-            return;
-        }
-
-        var present = (mods ?? _mods.ListMods(InstanceDirectory))
-            .Concat(_mods.ListPacks(InstanceDirectory, CatalogPlacement.ResourcePacksFolder))
-            .Concat(_mods.ListPacks(InstanceDirectory, CatalogPlacement.ShaderPacksFolder))
-            .Select(m => m.Folder + "/" + m.FileName)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var removed = SelectedInstance.InstalledMods.RemoveAll(m =>
-            !present.Contains((m.Folder ?? ModManager.ModsFolderName) + "/" + m.FileName));
-
-        if (removed > 0)
-        {
-            _instances.Save(SelectedInstance);
-        }
-    }
-
-    private async Task LoadIconsAsync(IReadOnlyList<ModBrowserItem> items)
-    {
-        foreach (var item in items)
-        {
-            var icon = await _images.GetAsync(item.Result.IconUrl).ConfigureAwait(false);
-
-            if (icon is not null)
+            await Parallel.ForEachAsync(items, new ParallelOptions
             {
-                await Dispatcher.UIThread.InvokeAsync(() => item.Icon = icon);
-            }
+                MaxDegreeOfParallelism = 4, CancellationToken = token
+            }, async (item, ct) =>
+            {
+                var icon = await _images.GetAsync(item.Result.IconUrl, ct).ConfigureAwait(false);
+                if (icon is not null && !ct.IsCancellationRequested)
+                    await Dispatcher.UIThread.InvokeAsync(() => item.Icon = icon, DispatcherPriority.Background);
+            });
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { AppendConsole($"[catalog] icons: {ex.Message}"); }
     }
 
-    /// <summary>
-    /// Translates the short descriptions of one page into the interface language.
-    /// Titles stay original on purpose.
-    /// </summary>
-    private async Task TranslateBrowserItemsAsync(IReadOnlyList<ModBrowserItem> items)
+    private async Task TranslateBrowserItemsAsync(IReadOnlyList<ModBrowserItem> items, CancellationToken token)
     {
         var target = _localization.Current;
 
@@ -1046,6 +1044,7 @@ public partial class MainWindowViewModel
 
         foreach (var item in items)
         {
+            if (token.IsCancellationRequested) return;
             var translated = await _translations
                 .TranslateAsync(item.Result.Description, target)
                 .ConfigureAwait(false);

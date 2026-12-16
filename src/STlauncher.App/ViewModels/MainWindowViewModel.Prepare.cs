@@ -70,7 +70,7 @@ public partial class MainWindowViewModel
             StopPreparing();
         }
 
-        RefreshPrepareStatus();
+        _ = RefreshPrepareStatusAsync();
     }
 
     /// <summary>After the startup sync: the first look, then one every couple of hours.</summary>
@@ -83,7 +83,7 @@ public partial class MainWindowViewModel
             StartPrepareSchedule();
         }
 
-        RefreshPrepareStatus();
+        _ = RefreshPrepareStatusAsync();
     }
 
     private void StartPrepareSchedule()
@@ -106,7 +106,7 @@ public partial class MainWindowViewModel
     /// <summary>Wait while a game runs, a launch or a sync downloads, or the connection is metered.</summary>
     private bool ShouldPausePreparing()
     {
-        if (IsGameRunning || IsBusy || IsBuildSyncBusy || IsBuildImportBusy)
+        if (IsMovingData || IsRestoringBackup || IsGameRunning || IsBusy || IsBuildSyncBusy || IsBuildImportBusy)
         {
             return true;
         }
@@ -188,7 +188,7 @@ public partial class MainWindowViewModel
             IsPreparing = false;
         }
 
-        RefreshPrepareStatus();
+        _ = RefreshPrepareStatusAsync();
     }
 
     /// <returns>True when the game, loader and Java files are all in place now.</returns>
@@ -269,9 +269,13 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>The line under the switch: what is ready.</summary>
-    private void RefreshPrepareStatus()
+    private int _prepareMeasurement;
+
+    private async Task RefreshPrepareStatusAsync()
     {
-        var (files, bytes) = _prepared.Measure();
+        var revision = ++_prepareMeasurement;
+        var (files, bytes) = await Task.Run(_prepared.Measure);
+        if (revision != _prepareMeasurement) return;
         HasPrepared = files > 0;
 
         if (!PrepareAhead || IsPreparing)
@@ -312,7 +316,7 @@ public partial class MainWindowViewModel
     {
         _prepareCts?.Cancel();
         _prepared.Clear();
-        RefreshPrepareStatus();
+        _ = RefreshPrepareStatusAsync();
         Status = Localize("Prepare_Cleared", "Prepared files cleared.");
     }
 }

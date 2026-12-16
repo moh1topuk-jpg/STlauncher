@@ -40,7 +40,7 @@ public partial class MainWindowViewModel
     /// pose math follows the old playerAnimator, while the mod now runs on
     /// PlayerAnimationLib, and the emotes came out broken. Only the built-in poses show.
     /// </summary>
-    private const bool EmotesEnabled = false;
+    private static readonly bool EmotesEnabled = false;
 
     public void WatchHomeEmotes()
     {

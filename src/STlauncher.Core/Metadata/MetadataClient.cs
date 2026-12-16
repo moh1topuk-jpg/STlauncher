@@ -42,26 +42,32 @@ public sealed class MetadataClient
         }
 
         string json;
+        VersionManifest manifest;
 
         try
         {
             json = await _http.GetStringAsync(VersionManifestUrl, cancellationToken).ConfigureAwait(false);
+            manifest = JsonSerializer.Deserialize<VersionManifest>(json, MetadataJson.Options)
+                ?? throw new InvalidDataException("Version manifest is empty.");
+            if (manifest.Versions is not { Count: > 0 } ||
+                manifest.Versions.Exists(v => v is null || string.IsNullOrWhiteSpace(v.Id) || string.IsNullOrWhiteSpace(v.Url)))
+                throw new InvalidDataException("Incomplete version manifest.");
         }
-        catch (Exception) when (TryReadCachedManifest(cachePath, TimeSpan.MaxValue) is { } stale)
+        catch (Exception) when (!cancellationToken.IsCancellationRequested && TryReadCachedManifest(cachePath, TimeSpan.MaxValue) is { } stale)
         {
             _logger?.LogWarning("Version manifest fetch failed; using the cached copy.");
             return stale;
         }
 
-        Directory.CreateDirectory(_paths.Meta);
-
-        // Atomic like every other file the launcher owns: a torn write here leaves a
-        // manifest that parses as "no versions at all" on the next start.
-        AtomicFile.WriteAllText(Path.Combine(_paths.Meta, "version_manifest_v2.json"), json);
-
-        var manifest = JsonSerializer.Deserialize<VersionManifest>(json, MetadataJson.Options)
-                       ?? throw new InvalidDataException("Version manifest is empty.");
-
+        try
+        {
+            Directory.CreateDirectory(_paths.Meta);
+            AtomicFile.WriteAllText(cachePath, json);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger?.LogWarning(ex, "Could not cache version manifest.");
+        }
         _logger?.LogInformation("Loaded {Count} versions from the manifest.", manifest.Versions.Count);
         return manifest;
     }
@@ -100,6 +106,10 @@ public sealed class MetadataClient
         Directory.CreateDirectory(directory);
 
         var json = await _http.GetStringAsync(url, cancellationToken).ConfigureAwait(false);
+        var parsed = ParseVersionJson(json);
+        if (parsed.Id != versionId ||
+            (string.IsNullOrWhiteSpace(parsed.MainClass) && string.IsNullOrWhiteSpace(parsed.InheritsFrom)))
+            throw new InvalidDataException($"Invalid version metadata for {versionId}.");
         var path = _paths.VersionJsonPath(versionId);
         AtomicFile.WriteAllText(path, json);
 

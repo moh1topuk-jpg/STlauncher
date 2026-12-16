@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using STlauncher.App.Controls;
+using STlauncher.App.Services;
 using STlauncher.Core.Seasons;
 
 namespace STlauncher.App.ViewModels;
@@ -43,8 +44,7 @@ public partial class MainWindowViewModel
     /// <summary>Snow instead of embers, a cold light on the stage, a hat and a snowman.</summary>
     public bool IsWinterLook => ActiveSeason == Season.Winter;
 
-    /// <summary>Something of the season over the page: bats at Halloween, snow in winter.</summary>
-    public bool HasSeasonOverlay => IsHalloweenLook || IsWinterLook;
+    public LauncherArtwork Artwork => LauncherArtwork.For(IsWinterLook);
 
     /// <summary>The stage in its own crimson light: no season dressing it.</summary>
     public bool IsPlainStage => !IsHalloweenLook && !IsWinterLook;
@@ -62,7 +62,7 @@ public partial class MainWindowViewModel
 
     private string SeasonKey => SeasonCalendar.KeyOf(CalendarSeason, DateOnly.FromDateTime(DateTime.Now));
 
-    private void LoadSeason(bool seasonalLook, string? greetingClosed)
+    internal void LoadSeason(bool seasonalLook, string? greetingClosed)
     {
         _seasonGreetingClosed = greetingClosed;
         SeasonalLook = seasonalLook;
@@ -87,7 +87,11 @@ public partial class MainWindowViewModel
     partial void OnSeasonalLookChanged(bool value)
     {
         RaiseSeason();
-        PersistSettings();
+        // Initial load precedes the window and the normal settings hydration.
+        if (_seasonTimer is not null)
+        {
+            PersistSettings();
+        }
     }
 
     partial void OnCalendarSeasonChanged(Season value) => RaiseSeason();
@@ -97,8 +101,9 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(ActiveSeason));
         OnPropertyChanged(nameof(IsHalloweenLook));
         OnPropertyChanged(nameof(IsWinterLook));
+        OnPropertyChanged(nameof(Artwork));
+        OnPropertyChanged(nameof(ServerBadge));
         OnPropertyChanged(nameof(IsPlainStage));
-        OnPropertyChanged(nameof(HasSeasonOverlay));
         OnPropertyChanged(nameof(StageHeadDecoration));
         OnPropertyChanged(nameof(ShowSeasonGreeting));
     }

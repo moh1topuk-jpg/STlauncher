@@ -148,11 +148,6 @@
     <div class="server" id="server"></div>
   </section>
 
-  <section class="card">
-    <div class="card-head"><h2>Последние события</h2><span class="note">40 последних · id обрезан до 6 знаков</span></div>
-    <div class="table-wrap"><table id="recent"><tbody><tr><td class="empty">…</td></tr></tbody></table></div>
-  </section>
-
   <footer>Пользователь — одна установка лаунчера по случайному идентификатору; запуск — один старт программы. Ники, файлы и пути не передаются. Сборщик пересчитывает числа раз в пять минут, страница обновляется сама раз в минуту.</footer>
 </div>
 
@@ -181,6 +176,11 @@
 
   function renderStamp() {
     var stamp = el('stamp');
+    if (!data.updatedAt) {
+      stamp.className = 'stamp stale';
+      stamp.textContent = 'Пока нет замеров сервера';
+      return;
+    }
     var age = Date.now() - parseTs(data.updatedAt).getTime();
     stamp.className = 'stamp' + (age > 6 * 3600 * 1000 ? ' stale' : '');
     stamp.innerHTML = '<span class="dot"></span>замер ' + esc(fmtDate(data.updatedAt)) + ' · <a href="./" target="_blank" rel="noopener">JSON</a>';
@@ -375,25 +375,7 @@
     el('server').innerHTML = rows.map(function (r) { return '<div class="kv"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div>'; }).join('');
   }
 
-  function renderRecent() {
-    var L = data.launcher || {};
-    var list = L.recent || [];
-    var table = el('recent');
-    if (!list.length) { table.innerHTML = '<tbody><tr><td class="empty">Событий пока нет.</td></tr></tbody>'; return; }
-    var head = '<thead><tr><th>Когда</th><th>Событие</th><th>Установка</th><th>Версия</th><th>ОС</th><th>Подробности</th></tr></thead>';
-    var body = list.map(function (e) {
-      var crash = e.event === 'crash';
-      var detail = crash
-        ? '<code>' + esc(e.cause || 'Unknown') + '</code>' + (e.subject ? ' · ' + esc(e.subject) : '') + (e.signature ? ' · <code>' + esc(e.signature) + '</code>' : '') + (e.game ? ' · ' + esc(e.game) : '') + (e.code != null && e.code !== '' ? ' · ' + fmtCode(e.code) : '')
-        : (e.update ? '<code>' + esc(e.update) + '</code>' : '<span class="note">—</span>');
-      return '<tr' + (crash ? ' class="crash"' : '') + '><td>' + esc(fmtTime(e.t, true)) + '</td>' +
-        '<td><span class="pill ' + (crash ? 'fail' : 'neutral') + '">' + (crash ? 'падение' : 'запуск') + '</span></td>' +
-        '<td><code>' + esc(e.id) + '</code></td><td>' + esc(e.v) + '</td><td>' + esc(e.os) + '</td><td class="wrap-cell">' + detail + '</td></tr>';
-    }).join('');
-    table.innerHTML = head + '<tbody>' + body + '</tbody>';
-  }
-
-  function render() { renderStamp(); renderTiles(); renderLaunches(); renderVersions(); renderOutcomes(); renderCrashes(); renderChart(); renderServer(); renderRecent(); }
+  function render() { renderStamp(); renderTiles(); renderLaunches(); renderVersions(); renderOutcomes(); renderCrashes(); renderChart(); renderServer(); }
 
   function load() {
     fetch('./', { cache: 'no-store' })

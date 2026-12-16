@@ -19,13 +19,8 @@ namespace STlauncher.App.Controls;
 /// (<see cref="ShowLinks"/>), which turns it into the "constellation" look.
 /// </summary>
 /// <remarks>
-/// In the Halloween season (<see cref="Season"/>) the embers are orange sparks drifting
-/// slower, and now and then a bat or two flutters across. The embers are behind the
-/// panels; a bat behind them would only blink in the gaps, so the bats are a second field
-/// laid over the page (<see cref="Bats"/>), on the same clock and under the same pauses,
-/// drawn from three wing shapes made once: nothing new is made on a frame, and while no
-/// bat is out the layer asks for no drawing at all. In winter the same layer over the page
-/// carries snow: behind the panels it only showed in the gaps between them.
+/// On the home page both layers stay within the player stage. The second layer
+/// only runs at Halloween and only redraws when there are bats in flight.
 /// </remarks>
 public sealed class EmberField : Control
 {
@@ -69,11 +64,7 @@ public sealed class EmberField : Control
     /// <summary>Snow falls, and a little faster than embers rise: it is heavier.</summary>
     private const double SnowFall = 1.7;
 
-    /// <summary>Snow is thicker than embers: a few dozen flakes read as dust, not as snowfall.</summary>
-    private int Wanted => Season == Season.Winter && !Bats ? Count * 5 / 2 : Count;
-
-    /// <summary>The layer over the page, out of winter: bats only.</summary>
-    private bool BatsOnly => Bats && Season != Season.Winter;
+    private int Wanted => Season == Season.Winter ? Count * 5 / 2 : Count;
 
     // A bat is a silhouette: a dusk violet that shows on the dark ground, ink on the light one.
     private static readonly IImmutableBrush BatBrush = new ImmutableSolidColorBrush(Color.Parse("#5B4366"), 0.92);
@@ -196,7 +187,10 @@ public sealed class EmberField : Control
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void OnPointerMovedAnywhere(object? sender, PointerEventArgs e) => _pointer = e.GetPosition(this);
+    private void OnPointerMovedAnywhere(object? sender, PointerEventArgs e)
+    {
+        if (_fast && !Bats) _pointer = e.GetPosition(this);
+    }
 
     private void OnPointerLeft(object? sender, PointerEventArgs e) => _pointer = new Point(double.NaN, double.NaN);
 
@@ -211,9 +205,9 @@ public sealed class EmberField : Control
     {
         FrameClock.Frame -= OnFrame;
         FrameClock.Check -= OnCheck;
-        _fast = fast && _attached;
+        _fast = fast && _attached && IsActive;
 
-        if (!_attached)
+        if (!_attached || !IsActive)
         {
             return;
         }
@@ -233,7 +227,7 @@ public sealed class EmberField : Control
         base.OnPropertyChanged(change);
 
         // Switched on, or given its place on the page: no reason to wait for the next look.
-        if (_attached && !_fast && (change.Property == IsActiveProperty || change.Property == BoundsProperty))
+        if (_attached && (change.Property == IsActiveProperty || (!_fast && IsActive && change.Property == BoundsProperty)))
         {
             _lastMs = _clock.Elapsed.TotalMilliseconds;
             Run(true);
@@ -287,7 +281,7 @@ public sealed class EmberField : Control
             return;
         }
 
-        if (BatsOnly)
+        if (Bats)
         {
             // Only redrawn while a bat is out, and once more to take the last one away.
             var flying = StepBats(Season == Season.Halloween, dt);
@@ -321,6 +315,8 @@ public sealed class EmberField : Control
             ember.Y -= ember.Speed * dt * drift;
             ember.X += Math.Sin(ember.Phase + ember.Y * 0.01) * sway * dt;
             ember.Phase += 0.25 * dt;
+            if (ember.X < -10) ember.X = Bounds.Width + 10;
+            else if (ember.X > Bounds.Width + 10) ember.X = -10;
 
             if (ember.Y < -10)
             {
@@ -337,13 +333,16 @@ public sealed class EmberField : Control
         InvalidateVisual();
     }
 
+    private Size _seedSize;
+
     private void Seed()
     {
-        if (_embers.Count == Wanted)
+        if (_embers.Count == Wanted && _seedSize == Bounds.Size)
         {
             return;
         }
 
+        _seedSize = Bounds.Size;
         _embers.Clear();
 
         for (var i = 0; i < Wanted; i++)
@@ -506,7 +505,7 @@ public sealed class EmberField : Control
 
     public override void Render(DrawingContext context)
     {
-        if (BatsOnly)
+        if (Bats)
         {
             if (IsActive && Season == Season.Halloween)
             {
@@ -516,12 +515,13 @@ public sealed class EmberField : Control
             return;
         }
 
-        if (!IsActive || _embers.Count == 0)
+        if (!IsActive || Bounds.Width < 1 || Bounds.Height < 1)
         {
             return;
         }
 
         // Nearer embers lean more: that is what makes the lean read as depth.
+        Seed();
         Point At(Ember e) => new(
             e.X - _lean.X * (20 + e.Depth * 50),
             e.Y - _lean.Y * (12 + e.Depth * 30));

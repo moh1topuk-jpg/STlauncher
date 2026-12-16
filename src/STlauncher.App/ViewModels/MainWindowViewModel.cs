@@ -66,6 +66,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _globalJavaPath = string.Empty;
     private CancellationTokenSource? _avatarCts;
     private CancellationTokenSource? _loaderVersionsCts;
+    private Task? _loaderFetch;
+    private (Instance? Build, LoaderKind Kind, string? Version) _loaderKey;
 
     /// <summary>Catalog builds the player deleted, so the sync stops recreating them.</summary>
     private readonly HashSet<string> _dismissedBuildIds = new(StringComparer.OrdinalIgnoreCase);
@@ -122,6 +124,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _modpacks = modpacks;
         _catalog = catalog;
         _stats = stats;
+        _statusProbe = new STlauncher.Core.Server.ServerStatusProbe(log: AppendConsole);
         _catalogInstaller = catalogInstaller;
         _verifiedFiles = verifiedFiles;
         _reportSender = reportSender;
@@ -214,7 +217,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         RefreshSkinSourceFlags();
         PersistSettings();
-        _ = UpdateAvatarAsync();
+        OnPropertyChanged(nameof(SkinSourceLabel));
+        if (!_settingsLoading) _ = UpdateAvatarAsync();
     }
 
     private void RefreshSkinSourceFlags()
@@ -514,18 +518,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (Enum.TryParse<Services.SkinSource>(settings.SkinSource, ignoreCase: true, out var skinSource))
         {
-            // Through the property: its change handler refreshes the buttons. The avatar
-            // request it also starts is superseded by the one the username triggers.
+            // Start a single request after both the source and the username are known.
             SelectedSkinSource = skinSource;
         }
 
         _settingsLoading = false;
+        _ = UpdateAvatarAsync();
 
         var javaChoices = LoadJavaChoicesAsync();
         LoadAfterLaunchOptions();
         LoadLanguageOptions();
-        RefreshBackups();
         Trace("settings and lists");
+        await YieldToFrame();
 
         Status = Localize("Status_Ready", "Ready");
         CatalogStatus = Localize("Catalog_NotLoaded", "Catalog not loaded yet");
@@ -539,26 +543,26 @@ public partial class MainWindowViewModel : ViewModelBase
         StartConsoleFlusher();
 
 
-        _allInstances.Clear();
-        _allInstances.AddRange(_instances.List());
+        await LoadLocalBuildsAsync(settings.SelectedInstanceId);
         Trace("instances");
-
-        // The remembered build goes on screen now, before any network: name, mods, packs.
-        // The catalog and the version list arrive after and only refine it.
-        var remembered = _allInstances.FirstOrDefault(i => i.Id == settings.SelectedInstanceId);
-
-        if (remembered is not null)
+        await YieldToFrame();
+        StartServerMonitoring(await _localHistory!);
+        _localHistory = null;
+        if (SelectedInstance is not null)
         {
-            ApplyBuildFilter();
-            SelectedInstance = remembered;
             IsStartupReady = true;
             Trace("build on screen");
         }
 
+        await YieldToFrame();
         // The catalog has to be read before the first instance is created: a fresh
         // installation should start from the recommended build, not from an empty profile.
+        // Fetch independent lists concurrently. Apply them only after the catalog has selected the build.
+        // A cache hit reads and parses the entire manifest before the first await.
+        var manifestRequest = Task.Run(() => _versions.GetManifestAsync());
         await LoadCatalogAsync();
         Trace("catalog");
+        await YieldToFrame();
 
         // Right after the catalog, which is what points the check at the mirror, and
         // before anything else that could fail and leave the check never started.
@@ -581,15 +585,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
         ApplyBuildFilter();
         Trace("build sync");
+        await YieldToFrame();
 
-        await LoadVersionsAsync();
+        await ApplyManifestAsync(manifestRequest);
         Trace("version list");
 
-        SelectedInstance = Instances.FirstOrDefault(i => i.Id == settings.SelectedInstanceId)
-                           ?? Instances.FirstOrDefault(i =>
-                               recommended is not null &&
-                               string.Equals(i.Id, recommended.Id, StringComparison.OrdinalIgnoreCase))
-                           ?? Instances.FirstOrDefault();
+        if (SelectedInstance is null && Instances.Count > 0)
+        {
+            var initial = Instances.FirstOrDefault(i =>
+                string.Equals(i.Id, recommended?.Id, StringComparison.OrdinalIgnoreCase)) ?? Instances[0];
+            var local = await Task.Run(() => ScanBuild(initial));
+            if (Instances.Contains(initial)) ApplyStartupSelection(local);
+        }
 
         await LoadLoaderVersionsAsync();
         Trace("loader versions");
@@ -605,8 +612,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
         Trace("loader pick");
 
-        StartServerMonitoring();
-        Trace("server monitoring");
 
         // Selecting the build has listed its mods already; only a start that selected
         // nothing (no builds at all) still has the empty state to put up.
@@ -636,7 +641,15 @@ public partial class MainWindowViewModel : ViewModelBase
         // It is also the one write for everything the start itself asked to be saved.
         _settingsHeld = false;
         _settingsOwed = false;
-        PersistSettings(now: true);
+        PersistSettings();
+        try
+        {
+            await Task.Run(_settings.Flush);
+        }
+        catch (Exception ex)
+        {
+            Status = Localize("Error_SaveSettings", "Could not save settings: {0}", ex.Message);
+        }
 
         // The tour, for a brand-new installation only. It sits over the window while the
         // build syncs and the versions load underneath, so nothing waits for it.
@@ -783,14 +796,16 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task LoadVersionsAsync()
+    private Task LoadVersionsAsync() => ApplyManifestAsync(_versions.GetManifestAsync());
+
+    private async Task ApplyManifestAsync(Task<VersionManifest> request)
     {
         try
         {
             IsBusy = true;
             Status = Localize("Status_LoadingVersions", "Loading version list…");
 
-            var manifest = await _versions.GetManifestAsync();
+            var manifest = await request;
             _allVersions = manifest.Versions;
             ApplyVersionFilter();
 
@@ -817,7 +832,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private async Task StartAsync(bool joinServer)
     {
-        if (IsBusy)
+        if (_settingsHeld)
+        {
+            Status = Localize("Status_LoadingVersions", "Loading version list…");
+            return;
+        }
+        if (IsBusy || IsRestoringBackup || IsMovingData || IsBuildImportBusy || IsBackupWriting)
         {
             return;
         }
@@ -865,6 +885,7 @@ public partial class MainWindowViewModel : ViewModelBase
             Progress = 0;
             BeginLaunchStages(withLoader: loader != LoaderKind.Vanilla && string.IsNullOrWhiteSpace(profileId));
             var gameVersionId = profileLost?.VersionId ?? SelectedVersion?.Id;
+            var launchLoaderVersion = profileLost?.LoaderVersion ?? SelectedLoaderVersion?.Version ?? SelectedInstance?.LoaderVersion;
             AppendConsole($"--- Launching {(string.IsNullOrWhiteSpace(profileId) ? gameVersionId : profileId)} as {Username} ---");
             await MaybeBackupAsync(BackupTrigger.BeforeLaunch);
 
@@ -890,7 +911,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 versionId = await _loaders.InstallAsync(
                     loader,
                     versionId,
-                    profileLost is not null ? profileLost.LoaderVersion : SelectedLoaderVersion?.Version,
+                    launchLoaderVersion,
                     gameJava,
                     installerLog);
 
@@ -908,9 +929,15 @@ public partial class MainWindowViewModel : ViewModelBase
             // game starts with the build exactly as it is.
             // A build put back as it was keeps its files until the player takes the
             // catalog's changes again: fetching them here would undo the restore.
-            if (SelectedInstance is not null && !HasPendingBuildSync && !SelectedInstance.CatalogHeld)
+            if (SelectedInstance is { } selected)
             {
-                await EnsureBuildItemsInstalledAsync(SelectedInstance);
+                if (CatalogBatch.KeepAcceptedVersion(selected, _pendingSyncInstance == selected) || _loadedCatalog is null)
+                {
+                    var missing = CatalogBatch.MissingRequired(selected, InstanceDirectory).ToList();
+                    if (missing.Count > 0)
+                        throw new System.IO.IOException(Localize("Builds_MissingRequired", "Required files are missing: {0}", string.Join(", ", missing)));
+                }
+                else await EnsureBuildItemsInstalledAsync(selected);
                 RefreshMods();
             }
 
@@ -1067,6 +1094,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedLoaderChanged(LoaderKind value)
     {
+        if (!_applyingInstance && !IsProfileBuild && SelectedInstance is { } build && build.Loader != value)
+        {
+            build.LoaderVersion = null;
+            SelectedLoaderVersion = null;
+        }
         SyncInstance();
 
         if (!_applyingInstance)
@@ -1080,6 +1112,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnSelectedVersionChanged(VersionSummary? value)
     {
+        if (!_applyingInstance && !IsProfileBuild && SelectedInstance is { } build && value != null && build.VersionId != value.Id)
+        {
+            build.LoaderVersion = null;
+            SelectedLoaderVersion = null;
+        }
         SyncInstance();
 
         if (!_applyingInstance)
@@ -1211,7 +1248,10 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    partial void OnUsernameChanged(string value) => _ = UpdateAvatarAsync();
+    partial void OnUsernameChanged(string value)
+    {
+        if (!_settingsLoading) _ = UpdateAvatarAsync(typing: true);
+    }
 
 
     partial void OnCatalogUrlChanged(string value)
@@ -1249,6 +1289,9 @@ public partial class MainWindowViewModel : ViewModelBase
         LoadAfterLaunchOptions();
         ReloadLocalizedBrowserOptions();
         OnPropertyChanged(nameof(ServerJoinHint));
+        OnPropertyChanged(nameof(ServerTileLine));
+        OnPropertyChanged(nameof(DisplayedOnlineCaption));
+        OnPropertyChanged(nameof(OnlineNowLabel));
         PersistSettings();
     }
 
@@ -1261,58 +1304,82 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private async Task UpdateAvatarAsync()
+    [ObservableProperty]
+    private bool _isAvatarLoading;
+
+    [RelayCommand]
+    private Task RefreshAvatarAsync() => UpdateAvatarAsync(refresh: true);
+
+    private async Task UpdateAvatarAsync(bool typing = false, bool refresh = false)
     {
         var previous = _avatarCts;
-        var cts = new CancellationTokenSource();
-        _avatarCts = cts;
-
-        // This runs on every keystroke in the nickname box; leaving the old sources
-        // undisposed leaks a timer registration each time.
+        using var current = new CancellationTokenSource();
+        _avatarCts = current;
         previous?.Cancel();
-        previous?.Dispose();
-
-        // Taken now: the next keystroke disposes this source, and asking a disposed
-        // source for its token throws.
-        var token = cts.Token;
-
-        // Something is on screen at once; the real skin replaces it when it arrives.
-        PlayerSkin ??= _skins.Default;
+        var token = current.Token;
+        var username = Username.Trim();
+        var source = SelectedSkinSource;
 
         try
         {
-            await Task.Delay(400, token);
-
-            // The face changes with the name at once: what the launcher already knows
-            // about the new name, or Steve. A player who switched nicknames used to look
-            // at the old face for as long as Mojang took to answer, or to time out.
-            var known = _skins.PeekCached(Username, SelectedSkinSource) ?? _skins.Default;
-
-            if (!ReferenceEquals(PlayerSkin, known))
+            if (source == SkinSource.Library)
             {
-                await Dispatcher.UIThread.InvokeAsync(() => PlayerSkin = known);
+                PlayerSkin = _skins.WornLibrarySkin ?? _skins.Default;
+                return;
+            }
+            if (!OfflineAuth.IsValidUsername(username))
+            {
+                PlayerSkin = _skins.Default;
+                return;
             }
 
-            var skin = await _skins.GetSkinAsync(Username, SelectedSkinSource, token);
+            var hit = _skins.TryFresh(username, source);
+            PlayerSkin = hit ?? (refresh ? PlayerSkin : null) ?? _skins.Default;
+            if (hit is not null && !refresh) return;
 
-            if (!cts.IsCancellationRequested)
+            IsAvatarLoading = true;
+            var preview = await Task.Run(() => _skins.PeekCached(username, source), token);
+            token.ThrowIfCancellationRequested();
+            if (preview is not null)
             {
-                await Dispatcher.UIThread.InvokeAsync(() => PlayerSkin = skin);
-                AppendConsole(skin.IsDefault
-                    ? $"[skin] {Username}: not found at Mojang, TLauncher or ely.by - showing Steve"
-                    : $"[skin] {Username}: {skin.Source}, {(skin.IsSlim ? "slim" : "classic")}");
+                PlayerSkin = preview;
+                if (!refresh && _skins.TryFresh(username, source) is not null) return;
             }
+
+            // Debounce only network lookups while typing. Cached and library skins
+            // should change immediately, including the texture of a stationary model.
+            if (typing) await Task.Delay(170, token);
+            var skin = await Task.Run(() => _skins.GetSkinAsync(username, source, token, refresh), token);
+            token.ThrowIfCancellationRequested();
+            PlayerSkin = skin;
+            AppendConsole(skin.IsDefault
+                ? $"[skin] {username}: no skin found"
+                : $"[skin] {username}: {skin.Source}, {(skin.IsSlim ? "slim" : "classic")}");
         }
-        catch (OperationCanceledException)
-        {
-        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             AppendConsole($"[skin] {ex.Message}");
         }
+        finally
+        {
+            if (ReferenceEquals(current, _avatarCts))
+            {
+                _avatarCts = null;
+                IsAvatarLoading = false;
+            }
+        }
     }
 
-    private async Task LoadLoaderVersionsAsync()
+    private Task LoadLoaderVersionsAsync()
+    {
+        var key = (SelectedInstance, SelectedLoader, SelectedVersion?.Id);
+        if (_loaderKey == key && _loaderFetch is { IsCompleted: false }) return _loaderFetch;
+        _loaderKey = key;
+        return _loaderFetch = FetchLoaderVersionsAsync();
+    }
+
+    private async Task FetchLoaderVersionsAsync()
     {
         // Changing the version and the loader in quick succession starts two of these.
         // Without superseding, both clear and both append, producing a merged list.
@@ -1325,6 +1392,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Captured before the list is cleared - reading it afterwards always gave null,
         // so the pinned loader build was silently replaced on every refresh.
         var previous = SelectedLoaderVersion;
+        IsLoaderBusy = false;
 
         // The build's own loader version comes first. Going by "what was selected a moment
         // ago" alone gave a build that had just been selected the loader of the build
@@ -1346,14 +1414,16 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             IsLoaderBusy = true;
-            var versions = await _loaders.GetLoaderVersionsAsync(loader, versionId);
+            var versions = await _loaders.GetLoaderVersionsAsync(loader, versionId, cts.Token);
 
             if (cts.IsCancellationRequested)
             {
                 return;
             }
 
-            foreach (var version in versions.ToList())
+            if (!string.IsNullOrWhiteSpace(pinned) && !versions.Any(v => v.Version == pinned))
+                LoaderVersions.Add(new LoaderVersion(pinned, false));
+            foreach (var version in versions)
             {
                 LoaderVersions.Add(version);
             }
@@ -1461,6 +1531,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     public void FlushSettings()
     {
+        // Closing during the first disk scan must not persist an empty selection
+        // over the saved build before its definition has arrived.
+        if (_settingsHeld && _localBuilds is not null && SelectedInstance is null) return;
         if (_settingsOwed)
         {
             // Asked for while the start was still holding its saves, and the launcher is

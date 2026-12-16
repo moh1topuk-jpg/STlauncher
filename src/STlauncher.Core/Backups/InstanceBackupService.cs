@@ -38,6 +38,15 @@ public enum RestoreScope
 /// </summary>
 public sealed class InstanceBackupService
 {
+    // Standard ZIP CRC-32, accumulated during extraction without rereading a large world.
+    private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(value =>
+    {
+        uint crc = (uint)value;
+        for (var bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ ((crc & 1) == 0 ? 0u : 0xedb88320u);
+        return crc;
+    }).ToArray();
+
     public static readonly string[] IncludedEntries =
     {
         "saves",
@@ -240,22 +249,9 @@ public sealed class InstanceBackupService
             .Select(t => t!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var top in present)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var target = Path.Combine(root, top);
-
-            if (Directory.Exists(target))
-            {
-                Directory.Delete(target, recursive: true);
-            }
-            else if (File.Exists(target))
-            {
-                File.Delete(target);
-            }
-        }
-
+        using var stage = new Storage.StagedFiles(root);
+        root = stage.Incoming;
+        var buffer = new byte[81920];
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -269,8 +265,12 @@ public sealed class InstanceBackupService
 
             var relative = entry.FullName.Replace('\\', '/').TrimStart('/');
 
+            if (!RelativePath.IsSafe(relative))
+                throw new InvalidDataException($"Invalid backup entry: {entry.FullName}");
+
             if (relative.EndsWith("/", StringComparison.Ordinal))
             {
+                Directory.CreateDirectory(Path.Combine(root, relative));
                 continue;
             }
 
@@ -283,8 +283,29 @@ public sealed class InstanceBackupService
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            entry.ExtractToFile(destination, overwrite: true);
+            using var input = entry.Open();
+            uint crc = uint.MaxValue;
+            using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                int count;
+                while ((count = input.Read(buffer)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (output.Position + count > entry.Length)
+                        throw new InvalidDataException($"Invalid size: {entry.FullName}");
+                    for (var i = 0; i < count; i++)
+                        crc = (crc >> 8) ^ CrcTable[(byte)(crc ^ buffer[i])];
+                    output.Write(buffer, 0, count);
+                }
+
+                if (output.Position != entry.Length || ~crc != entry.Crc32)
+                    throw new InvalidDataException($"Damaged backup entry: {entry.FullName}");
+            }
+            File.SetLastWriteTimeUtc(destination, entry.LastWriteTime.UtcDateTime);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        stage.Commit(present);
     }
 
     /// <summary>The build definition stored in a backup, or null when there is none.</summary>

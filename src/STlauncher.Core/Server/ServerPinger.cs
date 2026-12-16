@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
 using System.Text;
@@ -15,7 +16,16 @@ public sealed record ServerStatus(
     int Max,
     string? VersionName,
     int ProtocolVersion,
-    byte[]? Favicon);
+    byte[]? Favicon,
+    bool HasOnline = true);
+
+/// <summary>Safe to log without disclosing the endpoint, player names or server response.</summary>
+public sealed record ServerPingFailure(string Stage, string Reason, long ElapsedMs, long? ConnectedMs)
+{
+    public override string ToString() =>
+        $"stage={Stage} reason={Reason} elapsed={ElapsedMs}ms" +
+        (ConnectedMs is { } ms ? $" connected={ms}ms" : string.Empty);
+}
 
 /// <summary>
 /// Minecraft Server List Ping. Connects over TCP and reads the status the server already
@@ -29,7 +39,8 @@ public static class ServerPinger
         string host,
         int port = DefaultPort,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<ServerPingFailure>? onFailure = null)
     {
         if (string.IsNullOrWhiteSpace(host))
         {
@@ -44,32 +55,39 @@ public static class ServerPinger
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         linked.CancelAfter(limit);
         var token = linked.Token;
-
+        var watch = Stopwatch.StartNew();
+        var stage = "connect";
+        long? connectedMs = null;
         try
         {
-            using var client = new TcpClient();
-
+            using var client = new TcpClient { NoDelay = true };
             await client.ConnectAsync(host, port, token).ConfigureAwait(false);
-
-            if (!client.Connected)
-            {
-                return null;
-            }
-
+            connectedMs = watch.ElapsedMilliseconds;
+            stage = "send";
             using var stream = client.GetStream();
+            await WriteRequestAsync(stream, host, port, token).ConfigureAwait(false);
 
-            await WriteHandshakeAsync(stream, host, port, token).ConfigureAwait(false);
-
-            // Status request: a single packet with no payload.
-            await stream.WriteAsync(new byte[] { 0x01, 0x00 }, token).ConfigureAwait(false);
-            await stream.FlushAsync(token).ConfigureAwait(false);
-
-            var json = await ReadStatusJsonAsync(stream, token).ConfigureAwait(false);
-
-            return json is null ? null : Parse(json);
+            stage = "status-header";
+            var length = await ReadPacketLengthAsync(stream, token).ConfigureAwait(false);
+            stage = "status-body";
+            var json = await ReadStatusJsonAsync(stream, length, token).ConfigureAwait(false);
+            stage = "json";
+            return Parse(json);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            if (!cancellationToken.IsCancellationRequested && onFailure is not null)
+            {
+                var reason = token.IsCancellationRequested ? "timeout" : ex.GetBaseException() switch
+                {
+                    EndOfStreamException => "eof",
+                    SocketException socket => socket.SocketErrorCode.ToString(),
+                    InvalidDataException => "invalid-packet",
+                    JsonException => "invalid-json",
+                    var other => other.GetType().Name
+                };
+                onFailure(new ServerPingFailure(stage, reason, watch.ElapsedMilliseconds, connectedMs));
+            }
             return null;
         }
     }
@@ -101,18 +119,11 @@ public static class ServerPinger
             await client.ConnectAsync(host, port, token).ConfigureAwait(false);
             using var stream = client.GetStream();
 
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            await WriteHandshakeAsync(stream, host, port, token).ConfigureAwait(false);
-            await stream.WriteAsync(new byte[] { 0x01, 0x00 }, token).ConfigureAwait(false);
-            await stream.FlushAsync(token).ConfigureAwait(false);
-
-            var json = await ReadStatusJsonAsync(stream, token).ConfigureAwait(false);
+            var watch = Stopwatch.StartNew();
+            await WriteRequestAsync(stream, host, port, token).ConfigureAwait(false);
+            var length = await ReadPacketLengthAsync(stream, token).ConfigureAwait(false);
+            var json = await ReadStatusJsonAsync(stream, length, token).ConfigureAwait(false);
             var statusMs = (int)watch.ElapsedMilliseconds;
-
-            if (json is null)
-            {
-                return (null, null);
-            }
 
             var status = Parse(json);
 
@@ -158,7 +169,7 @@ public static class ServerPinger
         }
     }
 
-    private static async Task WriteHandshakeAsync(
+    private static async Task WriteRequestAsync(
         Stream stream,
         string host,
         int port,
@@ -181,42 +192,29 @@ public static class ServerPinger
         using var packet = new MemoryStream();
         WriteVarInt(packet, body.Length);
         packet.Write(body);
-
+        // Status request: length 1, packet id 0. Send both frames in one write.
+        packet.WriteByte(1);
+        packet.WriteByte(0);
         await stream.WriteAsync(packet.ToArray(), cancellationToken).ConfigureAwait(false);
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<string?> ReadStatusJsonAsync(Stream stream, CancellationToken cancellationToken)
+    private static async Task<int> ReadPacketLengthAsync(Stream stream, CancellationToken token)
     {
-        var length = await ReadVarIntAsync(stream, cancellationToken).ConfigureAwait(false);
+        var length = await ReadPacketIntAsync(stream, token).ConfigureAwait(false);
+        if (length <= 0 || length > 8 * 1024 * 1024) throw new InvalidDataException();
+        return length;
+    }
 
-        if (length <= 0 || length > 8 * 1024 * 1024)
-        {
-            return null;
-        }
-
+    private static async Task<string> ReadStatusJsonAsync(Stream stream, int length, CancellationToken token)
+    {
         var buffer = new byte[length];
-        var read = 0;
-
-        while (read < length)
-        {
-            var chunk = await stream.ReadAsync(buffer.AsMemory(read, length - read), cancellationToken)
-                .ConfigureAwait(false);
-
-            if (chunk == 0)
-            {
-                return null;
-            }
-
-            read += chunk;
-        }
+        await stream.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
 
         using var memory = new MemoryStream(buffer);
-        _ = await ReadVarIntAsync(memory, cancellationToken).ConfigureAwait(false); // packet id
-        _ = await ReadVarIntAsync(memory, cancellationToken).ConfigureAwait(false); // string length
-
-        using var reader = new StreamReader(memory, Encoding.UTF8);
-        return await reader.ReadToEndAsync().ConfigureAwait(false);
+        var id = await ReadPacketIntAsync(memory, token).ConfigureAwait(false);
+        var size = await ReadPacketIntAsync(memory, token).ConfigureAwait(false);
+        if (id != 0 || size < 0 || size != memory.Length - memory.Position) throw new InvalidDataException();
+        return Encoding.UTF8.GetString(buffer, (int)memory.Position, size);
     }
 
     public static ServerStatus Parse(string json)
@@ -229,13 +227,15 @@ public static class ServerPinger
             : string.Empty;
 
         var online = 0;
+        var hasOnline = false;
         var max = 0;
 
         if (root.TryGetProperty("players", out var players))
         {
-            if (players.TryGetProperty("online", out var onlineValue) && onlineValue.TryGetInt32(out var o))
+            if (players.TryGetProperty("online", out var onlineValue) && onlineValue.ValueKind == JsonValueKind.Number && onlineValue.TryGetInt32(out var o) && o >= 0)
             {
                 online = o;
+                hasOnline = true;
             }
 
             if (players.TryGetProperty("max", out var maxValue) && maxValue.TryGetInt32(out var m))
@@ -268,7 +268,7 @@ public static class ServerPinger
             favicon = DecodeFavicon(faviconValue.GetString());
         }
 
-        return new ServerStatus(motd, online, max, versionName, protocol, favicon);
+        return new ServerStatus(motd, online, max, versionName, protocol, favicon, hasOnline);
     }
 
     public static byte[]? DecodeFavicon(string? value)
@@ -367,6 +367,13 @@ public static class ServerPinger
 
     public static async Task<int> ReadVarIntAsync(Stream stream, CancellationToken cancellationToken = default)
     {
+        try { return await ReadPacketIntAsync(stream, cancellationToken).ConfigureAwait(false); }
+        catch (EndOfStreamException) { return -1; }
+        catch (InvalidDataException) { return -1; }
+    }
+
+    private static async Task<int> ReadPacketIntAsync(Stream stream, CancellationToken cancellationToken)
+    {
         var result = 0;
         var shift = 0;
         var buffer = new byte[1];
@@ -375,10 +382,7 @@ public static class ServerPinger
         {
             var read = await stream.ReadAsync(buffer.AsMemory(0, 1), cancellationToken).ConfigureAwait(false);
 
-            if (read == 0)
-            {
-                return -1;
-            }
+            if (read == 0) throw new EndOfStreamException();
 
             result |= (buffer[0] & 0x7F) << shift;
 
@@ -389,10 +393,7 @@ public static class ServerPinger
 
             shift += 7;
 
-            if (shift >= 35)
-            {
-                return -1;
-            }
+            if (shift >= 35) throw new InvalidDataException();
         }
     }
 

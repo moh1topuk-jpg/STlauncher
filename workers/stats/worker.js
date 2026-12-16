@@ -195,11 +195,6 @@ const DASHBOARD_HTML = String.raw`<!doctype html>
     <div class="server" id="server"></div>
   </section>
 
-  <section class="card">
-    <div class="card-head"><h2>Последние события</h2><span class="note">40 последних · id обрезан до 6 знаков</span></div>
-    <div class="table-wrap"><table id="recent"><tbody><tr><td class="empty">…</td></tr></tbody></table></div>
-  </section>
-
   <footer>Пользователь — одна установка лаунчера по случайному идентификатору; запуск — один старт программы. Ники, файлы и пути не передаются. Сборщик пересчитывает числа раз в пять минут, страница обновляется сама раз в минуту.</footer>
 </div>
 
@@ -228,6 +223,11 @@ const DASHBOARD_HTML = String.raw`<!doctype html>
 
   function renderStamp() {
     var stamp = el('stamp');
+    if (!data.updatedAt) {
+      stamp.className = 'stamp stale';
+      stamp.textContent = 'Пока нет замеров сервера';
+      return;
+    }
     var age = Date.now() - parseTs(data.updatedAt).getTime();
     stamp.className = 'stamp' + (age > 6 * 3600 * 1000 ? ' stale' : '');
     stamp.innerHTML = '<span class="dot"></span>замер ' + esc(fmtDate(data.updatedAt)) + ' · <a href="./" target="_blank" rel="noopener">JSON</a>';
@@ -422,25 +422,7 @@ const DASHBOARD_HTML = String.raw`<!doctype html>
     el('server').innerHTML = rows.map(function (r) { return '<div class="kv"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div>'; }).join('');
   }
 
-  function renderRecent() {
-    var L = data.launcher || {};
-    var list = L.recent || [];
-    var table = el('recent');
-    if (!list.length) { table.innerHTML = '<tbody><tr><td class="empty">Событий пока нет.</td></tr></tbody>'; return; }
-    var head = '<thead><tr><th>Когда</th><th>Событие</th><th>Установка</th><th>Версия</th><th>ОС</th><th>Подробности</th></tr></thead>';
-    var body = list.map(function (e) {
-      var crash = e.event === 'crash';
-      var detail = crash
-        ? '<code>' + esc(e.cause || 'Unknown') + '</code>' + (e.subject ? ' · ' + esc(e.subject) : '') + (e.signature ? ' · <code>' + esc(e.signature) + '</code>' : '') + (e.game ? ' · ' + esc(e.game) : '') + (e.code != null && e.code !== '' ? ' · ' + fmtCode(e.code) : '')
-        : (e.update ? '<code>' + esc(e.update) + '</code>' : '<span class="note">—</span>');
-      return '<tr' + (crash ? ' class="crash"' : '') + '><td>' + esc(fmtTime(e.t, true)) + '</td>' +
-        '<td><span class="pill ' + (crash ? 'fail' : 'neutral') + '">' + (crash ? 'падение' : 'запуск') + '</span></td>' +
-        '<td><code>' + esc(e.id) + '</code></td><td>' + esc(e.v) + '</td><td>' + esc(e.os) + '</td><td class="wrap-cell">' + detail + '</td></tr>';
-    }).join('');
-    table.innerHTML = head + '<tbody>' + body + '</tbody>';
-  }
-
-  function render() { renderStamp(); renderTiles(); renderLaunches(); renderVersions(); renderOutcomes(); renderCrashes(); renderChart(); renderServer(); renderRecent(); }
+  function render() { renderStamp(); renderTiles(); renderLaunches(); renderVersions(); renderOutcomes(); renderCrashes(); renderChart(); renderServer(); }
 
   function load() {
     fetch('./', { cache: 'no-store' })
@@ -470,7 +452,7 @@ const DASHBOARD_HTML = String.raw`<!doctype html>
 `;
 
 const STATE_KEY = 'state';
-const PAYLOAD_KEY = 'payload';
+const PAYLOAD_KEY = 'payload-aggregates-v2'; // Never serve a legacy payload containing individual events.
 
 /** Ranges the launcher asks for, pre-bucketed here so the client stays dumb. */
 const RANGES = {
@@ -555,6 +537,8 @@ async function collect(env, known) {
 
   try {
     info = await fetchInfo(env);
+    if (!Number.isInteger(info.players) || info.players < 0) throw new Error('missing players');
+    state.summaryAt = Date.now();
     state.pollError = null;
   } catch (error) {
     // Top-Minecrafter refused (in November 2026 it did for days, and the chart froze).
@@ -565,24 +549,25 @@ async function collect(env, known) {
 
     try {
       const direct = await pingServer(serverHost(env, state));
+      if (!Number.isInteger(direct.players) || direct.players < 0) throw new Error('missing players');
       info = { ...(state.info ?? {}), players: direct.players, max_players: direct.max, status: 1 };
     } catch (pingError) {
       // Neither answered: a gap, not a zero. The server may be fine and both ways to
       // it down, so leaving the history untouched is the honest outcome.
       console.log(`direct ping failed: ${pingError}`);
-      return;
+      info = null;
     }
   }
 
   const now = Date.now();
-
-  state.samples.push([now, info.players ?? 0]);
+  state.checkedAt = now;
+  if (info) {
+    state.samples.push([now, info.players]);
+    state.updatedAt = now;
+    state.info = info;
+  }
   state.samples = state.samples.filter(([time]) => now - time <= RETENTION_MS);
-  state.updatedAt = now;
-  state.info = info;
-
-  // Launcher usage rides along on the same schedule, so it costs no extra KV writes.
-  // A failed query keeps yesterday's numbers rather than blanking them.
+  // Usage has its own clock and must survive a game-server outage.
   const usage = await queryUsage(env);
 
   if (usage) {
@@ -671,7 +656,7 @@ async function queryUsage(env) {
   }
 
   try {
-    const [today, week, updates, versions, crashes, byHour, byDay, recent] = await Promise.all([
+    const [today, week, updates, versions, crashes, byHour, byDay] = await Promise.all([
       queryWindow(env, "INTERVAL '1' DAY"),
       queryWindow(env, "INTERVAL '7' DAY"),
       queryGrouped(env, 'blob5', "blob5 != '' AND blob6 != 'crash'", "INTERVAL '7' DAY"),
@@ -679,7 +664,6 @@ async function queryUsage(env) {
       queryCrashes(env),
       queryTimeline(env, "INTERVAL '1' DAY", "INTERVAL '1' HOUR"),
       queryTimeline(env, "INTERVAL '7' DAY", "INTERVAL '1' DAY"),
-      queryRecent(env),
     ]);
 
     if (!today || !week) {
@@ -695,7 +679,6 @@ async function queryUsage(env) {
       crashes: crashes ?? [],
       byHour: byHour ?? [],
       byDay: byDay ?? [],
-      recent: recent ?? [],
       updatedAt: Date.now(),
     };
   } catch (error) {
@@ -770,29 +753,6 @@ async function queryTimeline(env, interval, step) {
     LIMIT 200`);
 
   return rows?.map(row => ({ t: String(row.t ?? ''), n: Number(row.n ?? 0) })) ?? null;
-}
-
-/** The last events, newest first. The id is cut to six characters: enough to spot a repeat. */
-async function queryRecent(env) {
-  const rows = await sqlQuery(env, `SELECT timestamp, blob1, blob2, blob3, blob5, blob6, blob7, blob8, blob9, blob10, double1
-    FROM stlauncher_usage
-    WHERE timestamp > NOW() - INTERVAL '7' DAY
-    ORDER BY timestamp DESC
-    LIMIT 40`);
-
-  return rows?.map(row => ({
-    t: String(row.timestamp ?? ''),
-    id: String(row.blob1 ?? '').slice(0, 6),
-    v: String(row.blob2 ?? ''),
-    os: String(row.blob3 ?? ''),
-    update: String(row.blob5 ?? ''),
-    event: String(row.blob6 ?? 'launch') || 'launch',
-    cause: String(row.blob7 ?? ''),
-    subject: String(row.blob8 ?? ''),
-    game: String(row.blob9 ?? ''),
-    signature: String(row.blob10 ?? ''),
-    code: String(row.blob6 ?? '') === 'crash' && row.double1 != null ? Number(row.double1) : null,
-  })) ?? null;
 }
 
 async function queryWindow(env, interval) {
@@ -964,11 +924,12 @@ async function readState(env) {
     return { samples: [], updatedAt: 0, info: null };
   }
 
+  if (stored.usage) delete stored.usage.recent;
   return stored;
 }
 
 function isDue(state) {
-  return Date.now() - (state.updatedAt ?? 0) >= MIN_INTERVAL_MS;
+  return Date.now() - (state.checkedAt ?? state.updatedAt ?? 0) >= MIN_INTERVAL_MS;
 }
 
 /** What the launcher gets before the first reading lands. */
@@ -986,6 +947,8 @@ function empty(env) {
 /** Builds the payload the launcher consumes. Keep it small: it is fetched on every start. */
 function render(state, env, now) {
   const info = state.info ?? {};
+  const current = state.checkedAt === state.updatedAt ? info : {};
+  const summary = state.summaryAt && now - state.summaryAt <= 6 * 3600000 ? info : {};
 
   return {
     schemaVersion: 1,
@@ -993,22 +956,23 @@ function render(state, env, now) {
     sampleCount: state.samples.length,
     server: {
       name: info.name ?? null,
-      address: info.je_address ?? env.SERVER_ADDRESS ?? null,
-      online: numberOrNull(info.players),
-      max: numberOrNull(info.max_players),
-      isOnline: info.status === 1,
+      address: info.je_address ?? env.SERVER_ADDRESS ?? DEFAULT_SERVER,
+      online: numberOrNull(current.players),
+      max: numberOrNull(current.max_players),
+      isOnline: current.status === 1,
     },
     summary: {
-      averageWeek: numberOrNull(info.avg_players),
-      peak: numberOrNull(info.peak_players),
-      peakAt: info.peak_players_date ?? null,
-      uptime: numberOrNull(info.uptime),
-      rank: numberOrNull(info.global_rank_position),
+      updatedAt: state.summaryAt ? new Date(state.summaryAt).toISOString() : null,
+      averageWeek: numberOrNull(summary.avg_players),
+      peak: numberOrNull(summary.peak_players),
+      peakAt: summary.peak_players_date ?? null,
+      uptime: numberOrNull(summary.uptime),
+      rank: numberOrNull(summary.global_rank_position),
     },
     ranges: Object.fromEntries(
       Object.entries(RANGES).map(([name, range]) => [name, buildRange(state.samples, range, now)]),
     ),
-    launcher: state.usage
+    launcher: state.usage && now - state.usage.updatedAt <= 6 * 3600000
       ? {
           usersToday: state.usage.usersToday,
           usersWeek: state.usage.usersWeek,
@@ -1018,7 +982,6 @@ function render(state, env, now) {
           crashes: state.usage.crashes ?? [],
           byHour: state.usage.byHour ?? [],
           byDay: state.usage.byDay ?? [],
-          recent: state.usage.recent ?? [],
           updatedAt: new Date(state.usage.updatedAt).toISOString(),
         }
       : null,

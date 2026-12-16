@@ -65,7 +65,7 @@
     <x:String x:Key="Builds_Translate">Translate</x:String>
     <x:String x:Key="Builds_ShowOriginal">Original</x:String>
     <x:String x:Key="Builds_TranslateFailed">Translation is unavailable right now</x:String>
-    <x:String x:Key="Builds_SearchHint">Search by name or version</x:String>
+    <x:String x:Key="Builds_SearchHint">Name or version</x:String>
     <x:String x:Key="Builds_Play">Play</x:String>
     <x:String x:Key="Builds_NeverPlayed">never launched</x:String>
     <x:String x:Key="Builds_LastPlayed">Launched: {0}</x:String>
@@ -126,7 +126,11 @@
     <x:String x:Key="Server_More">Monitoring and community links will appear here later.</x:String>
     <x:String x:Key="Server_Refresh">Refresh</x:String>
     <x:String x:Key="Server_Players">Players: {0} / {1}</x:String>
-    <x:String x:Key="Server_Offline">The server did not respond</x:String>
+    <x:String x:Key="Server_CheckingOnline">Checking player count…</x:String>
+    <x:String x:Key="Home_LastOnline">{0} online at {1:HH:mm}</x:String>
+    <x:String x:Key="Server_MeasuredAt">At {0:HH:mm}</x:String>
+    <x:String x:Key="Server_LastReading">Last reading</x:String>
+    <x:String x:Key="Server_Offline">Direct check failed. Retrying automatically.</x:String>
     <x:String x:Key="Server_Monitoring">Server online</x:String>
     <x:String x:Key="Server_MonitoringHint">Collected by the launcher itself: one reading every five minutes while the window is open.</x:String>
     <x:String x:Key="Server_Average">Average online: {0:F0}</x:String>
@@ -182,7 +186,7 @@
 
     <!-- Console -->
     <x:String x:Key="Console_Clear">Clear</x:String>
-    <x:String x:Key="Console_Empty">Empty</x:String>
+    <x:String x:Key="Console_Empty">Game messages and errors will appear here when you launch the game.</x:String>
     <x:String x:Key="Console_OpenLog">Open log file</x:String>
 
     <!-- Settings -->
@@ -197,19 +201,19 @@
     <x:String x:Key="Settings_Memory">Memory, MB (min – max)</x:String>
     <x:String x:Key="Settings_Max">Maximum</x:String>
     <x:String x:Key="Settings_Min">Minimum</x:String>
-    <x:String x:Key="Settings_ExtraArgs">Extra Minecraft arguments</x:String>
-    <x:String x:Key="Settings_ExtraArgsHint">Passed to the game after the standard arguments. Leave empty if unsure.</x:String>
-    <x:String x:Key="Settings_ForceUpdate">Force update the game on the next launch</x:String>
+    <x:String x:Key="Settings_ExtraArgs">Minecraft launch arguments</x:String>
+    <x:String x:Key="Settings_ExtraArgsHint">Passed after the default arguments. Leave blank if unsure.</x:String>
+    <x:String x:Key="Settings_ForceUpdate">Download game files again on next launch</x:String>
     <x:String x:Key="Settings_JavaAuto">Automatic</x:String>
     <x:String x:Key="Settings_Language">Interface language</x:String>
-    <x:String x:Key="Settings_Versions">Show versions</x:String>
+    <x:String x:Key="Settings_Versions">Additional Minecraft versions</x:String>
     <x:String x:Key="Settings_VersionsRelease">Old releases (before 1.5.2)</x:String>
     <x:String x:Key="Settings_VersionsSnapshot">Snapshots</x:String>
     <x:String x:Key="Settings_VersionsOld">Old releases (before 1.5.2)</x:String>
     <x:String x:Key="Settings_VersionsBeta">Beta</x:String>
     <x:String x:Key="Settings_VersionsAlpha">Alpha</x:String>
     <x:String x:Key="Settings_DevConsole">Developer console</x:String>
-    <x:String x:Key="Settings_DevConsoleHint">Shows the technical log section. Disabled by default.</x:String>
+    <x:String x:Key="Settings_DevConsoleHint">Shows the launch log and the Developers section with Java and update settings.</x:String>
     <x:String x:Key="Settings_AfterLaunch">After Minecraft starts</x:String>
     <x:String x:Key="AfterLaunch_Keep">Keep the launcher open</x:String>
     <x:String x:Key="AfterLaunch_Hide">Minimize to tray</x:String>
@@ -225,7 +229,7 @@
     <x:String x:Key="Settings_BackupNow">Back up now</x:String>
     <x:String x:Key="Settings_BackupsFolder">Backups folder</x:String>
     <x:String x:Key="Settings_Advanced">Developers</x:String>
-    <x:String x:Key="Settings_AdvancedHint">Technical parameters. This section appears when the developer console is enabled.</x:String>
+    <x:String x:Key="Settings_AdvancedHint">Java settings and launcher updates</x:String>
     <x:String x:Key="Settings_Catalog">Content catalog</x:String>
     <x:String x:Key="Settings_CatalogHint">URL, local path or file:/// URI. Empty means catalog.json next to settings.json.</x:String>
     <x:String x:Key="Settings_Updates">Updates</x:String>
@@ -368,6 +372,14 @@
     <x:String x:Key="Skin_SourceAuto">Auto</x:String>
     <x:String x:Key="Skin_NoneAt">{0} has no skin for this name</x:String>
     <x:String x:Key="Skin_NotFound">No skin found for this name at Mojang, TLauncher or ely.by</x:String>
+    <x:String x:Key="Skin_Searching">Looking up skin…</x:String>
+    <x:String x:Key="Skin_Reload">Refresh skin</x:String>
+    <x:String x:Key="Skin_UseNickname">Use nickname skin</x:String>
+    <x:String x:Key="Catalog_Searching">Loading catalog…</x:String>
+    <x:String x:Key="Catalog_Timeout">The catalog took too long to respond. Try again.</x:String>
+    <x:String x:Key="Catalog_Unavailable">Could not load the catalog. Check your connection and try again.</x:String>
+    <x:String x:Key="Catalog_RetrySearch">Retry</x:String>
+    <x:String x:Key="Catalog_CachedPage">Showing cached results</x:String>
     <x:String x:Key="Skin_FromCache">Skin from the last successful check</x:String>
     <x:String x:Key="Skin_From">Skin: {0}</x:String>
     <x:String x:Key="WhatsNew_Title">What&apos;s new in {0}</x:String>
@@ -399,9 +411,9 @@
     <x:String x:Key="Game_SkinTap">tap for 3D</x:String>
     <x:String x:Key="Settings_AnimatedBackground">Animated background on the main screen</x:String>
     <x:String x:Key="Settings_SeasonalLook">Holiday look</x:String>
-    <x:String x:Key="Settings_SeasonalLookSub">The main screen dresses up for the season by itself: pumpkins and bats for Halloween, snow, a hat and a snowman in winter. Afterwards everything goes back.</x:String>
+    <x:String x:Key="Settings_SeasonalLookSub">Adds winter snow or Halloween pumpkins and bats to the home screen.</x:String>
     <x:String x:Key="Settings_AnimationFps">Character animation smoothness</x:String>
-    <x:String x:Key="Settings_AnimationFpsSub">"Display" draws every frame your screen shows (60, 144 Hz and up): the smoothest, but it loads the processor while the launcher window is open. On a weak PC pick 60 or 30 frames a second.</x:String>
+    <x:String x:Key="Settings_AnimationFpsSub">Match the display refresh rate for smoother movement or choose 30 or 60 FPS to reduce CPU usage.</x:String>
     <x:String x:Key="Settings_AnimationFpsDisplay">Display</x:String>
     <x:String x:Key="Game_PickBuild">Pick a build</x:String>
     <x:String x:Key="Game_ViewSkin">View skin</x:String>
@@ -413,7 +425,7 @@
     <x:String x:Key="Game_StateSynced">Mods match the catalog</x:String>
     <x:String x:Key="Game_StateOwn">Your own build - the catalog leaves it alone</x:String>
     <x:String x:Key="Game_OnlineNow">{0} online on {1}</x:String>
-    <x:String x:Key="Game_ServerQuiet">{0} is not responding</x:String>
+    <x:String x:Key="Game_ServerQuiet">Player count unavailable for {0}</x:String>
     <x:String x:Key="Time_Today">today at {0:HH:mm}</x:String>
     <x:String x:Key="Time_Yesterday">yesterday at {0:HH:mm}</x:String>
     <x:String x:Key="Server_ChartDay">Online over 24 hours</x:String>
@@ -429,7 +441,7 @@
     <x:String x:Key="Game_NicknameDone">Done</x:String>
     <x:String x:Key="Game_RemoveCurrentNickname">Remove the current one from the list</x:String>
     <x:String x:Key="Server_Online">online</x:String>
-    <x:String x:Key="Server_OfflineTag">not responding</x:String>
+    <x:String x:Key="Server_OfflineTag">no data</x:String>
     <x:String x:Key="Server_TileOnline">Right now</x:String>
     <x:String x:Key="Server_TileOnlineOf">of {0} slots</x:String>
     <x:String x:Key="Server_TileAverageWeek">This week</x:String>
@@ -448,6 +460,7 @@
     <x:String x:Key="Server_ChartEmpty">The chart appears after the first reading.</x:String>
     <x:String x:Key="Builds_SyncDone">Build updated: {0} file(s) downloaded</x:String>
     <x:String x:Key="Builds_SyncReady">Build is up to date - ready to play</x:String>
+    <x:String x:Key="Builds_MissingRequired">Required files are missing: {0}. Repair the build or sync it with the catalog.</x:String>
     <x:String x:Key="Builds_SyncFailed">Could not update the build: {0}</x:String>
     <x:String x:Key="Builds_SyncWaiting">Finishing the build update…</x:String>
     <x:String x:Key="Builds_SyncItem">Build: {0} ({1}/{2})</x:String>
@@ -457,23 +470,23 @@
     <x:String x:Key="Game_NicknameOwn">Your nickname</x:String>
     <x:String x:Key="Game_NicknameRule">3-16 characters: letters, digits and "_"</x:String>
     <x:String x:Key="Home_Elsewhere">Where else</x:String>
-    <x:String x:Key="Home_ServerEnter">Join</x:String>
+    <x:String x:Key="Home_ServerEnter">Join server</x:String>
     <x:String x:Key="Home_Friends">Play with friends</x:String>
     <x:String x:Key="Home_FriendsHint">Your own server for friends, or an invite code</x:String>
     <x:String x:Key="Home_FriendsOpen">Open</x:String>
-    <x:String x:Key="Home_PasteCode">Code from clipboard</x:String>
-    <x:String x:Key="Home_OtherBuild">Another build</x:String>
-    <x:String x:Key="Home_ModsAndSettings">Mods and settings</x:String>
+    <x:String x:Key="Home_PasteCode">Paste code</x:String>
+    <x:String x:Key="Home_OtherBuild">Switch build</x:String>
+    <x:String x:Key="Home_ModsAndSettings">Manage</x:String>
     <x:String x:Key="Home_ChangeSkin">Change skin</x:String>
     <x:String x:Key="Home_WhatChanged">What changed</x:String>
     <x:String x:Key="Home_NoBuilds">No builds yet</x:String>
     <x:String x:Key="Home_NoBuildsHint">Make your own or take a ready one: with a friend's code, or from another launcher.</x:String>
     <x:String x:Key="Home_OpenBuilds">All builds</x:String>
-    <x:String x:Key="Home_NoOtherBuilds">No other builds yet</x:String>
-    <x:String x:Key="Home_NoOtherBuildsHint">Make another one: for a different server or another version of the game.</x:String>
+    <x:String x:Key="Home_NoOtherBuilds">Try a different set of mods</x:String>
+    <x:String x:Key="Home_NoOtherBuildsHint">Create a build for another game version or server.</x:String>
     <x:String x:Key="Home_BuildsHere">Your builds will appear here</x:String>
     <x:String x:Key="Home_BuildsHereHint">Each one can be started from here with one button.</x:String>
-    <x:String x:Key="Home_FriendsLine">Your own server, or a friend's code</x:String>
+    <x:String x:Key="Home_FriendsLine">Host or join a server</x:String>
     <x:String x:Key="Home_FriendsServer">Your server:</x:String>
 
     <x:String x:Key="Server_AverageWeek">Average for the week: {0:F0}</x:String>
@@ -745,7 +758,7 @@
     <x:String x:Key="Mods_CatalogPinnedHint">The server catalog sets this mod's version - updates arrive with the build.</x:String>
 
     <!-- Backup restore -->
-    <x:String x:Key="Settings_BackupsWhat">A backup holds worlds, mods, configs, resource packs, shaders, game options and the build definition, so both the worlds and the whole build can be restored from it.</x:String>
+    <x:String x:Key="Settings_BackupsWhat">Copies include worlds, mods, resource packs, shaders and settings. Restore individual worlds or the whole build.</x:String>
     <x:String x:Key="Settings_BackupsList">Saved backups</x:String>
     <x:String x:Key="Backup_Restore">Restore</x:String>
     <x:String x:Key="Backup_RestoreWorlds">Worlds only</x:String>
@@ -798,7 +811,7 @@
 
     <!-- Discord -->
     <x:String x:Key="Settings_DiscordPresence">Show in Discord that I am playing on the server</x:String>
-    <x:String x:Key="Settings_DiscordPresenceHint">A "Playing on Showtime" status with the build name and version while the game runs. Works when Discord is open.</x:String>
+    <x:String x:Key="Settings_DiscordPresenceHint">When Discord is open, shows launcher and game activity, build, version and public server.</x:String>
     <!-- Streamer mode -->
     <x:String x:Key="Settings_StreamerMode">Streamer mode</x:String>
     <x:String x:Key="Settings_StreamerModeHint">For streams: the launcher shows dots instead of your nickname, server addresses (except Showtime), invite and build codes, the Windows user name in paths, and the same in the console's lines. The Copy buttons copy the real code. The game and the files on disk are not changed.</x:String>
@@ -890,7 +903,7 @@
     <x:String x:Key="Settings_DataFolder">Launcher data folder</x:String>
     <x:String x:Key="Settings_DataFolderChange">Move…</x:String>
     <x:String x:Key="Settings_DataFolderReset">Back to default</x:String>
-    <x:String x:Key="Settings_DataFolderHint">Builds, worlds, game versions and Java live here. Moving to another disk copies everything and restarts the launcher; the old folder is cleared only after the copy succeeds.</x:String>
+    <x:String x:Key="Settings_DataFolderHint">Contains builds, worlds, game versions and Java. The launcher copies them and restarts. The old folder is cleared only after a successful copy.</x:String>
     <x:String x:Key="DataFolder_Busy">Wait for the game and downloads to finish first</x:String>
     <x:String x:Key="DataFolder_Same">That is the current folder</x:String>
     <x:String x:Key="DataFolder_UnsavedSkin">The skin editor has a drawing that is not saved. Save it or discard it there first.</x:String>
@@ -938,8 +951,8 @@
     <x:String x:Key="BuildChange_WillRemove">Will be removed: {0}</x:String>
     <x:String x:Key="Builds_SyncDeclined">The build is left as it is. These changes will not be offered again; “Sync with the catalog” in the build's menu takes them any time.</x:String>
     <x:String x:Key="Settings_UsageStats">Anonymous launch statistics</x:String>
-    <x:String x:Key="Settings_UsageStatsHint">Once per launch the launcher sends the statistics collector a random installation id, the version, the language, the OS, how the update check went and how many times the launcher froze over the week (the number only); after a game crash, the cause, game version and loader. No nickname, files, paths or address are sent. That is how the server owner sees how many people use the launcher and what breaks for them.</x:String>
-    <x:String x:Key="Settings_UsageNumbers">Launcher users: {0} today · {1} over 7 days · launches today: {2}</x:String>
+    <x:String x:Key="Settings_UsageStatsHint">Once per launch the launcher sends the statistics collector a random installation id, the version, the language, the OS, how the update check went; after a game crash, the cause, game version and loader. No nickname, files, paths or address are sent. That is how the server owner sees how many people use the launcher and what breaks for them.</x:String>
+    <x:String x:Key="Settings_UsageNumbers">Installations: {0} over 24 hours · {1} over 7 days · launches over 24 hours: {2}</x:String>
     <x:String x:Key="Settings_UsageNumbersNone">The collector does not publish launcher usage yet (see docs/monitoring.md).</x:String>
 
     <!-- Update sources -->
@@ -1066,17 +1079,13 @@
     <x:String x:Key="Mods_SkipVersion">Skip this version</x:String>
     <x:String x:Key="Mods_SkippedVersion">{0}: version {1} will not be offered again</x:String>
     <x:String x:Key="Settings_ModUpdateOffers">Offer mod updates</x:String>
-    <x:String x:Key="Settings_ModUpdateOffersHint">Only for mods you added yourself; the server's mods follow the server. Checked at most once a day.</x:String>
+    <x:String x:Key="Settings_ModUpdateOffersHint">Only for mods you add. Checks run at most once a day. Server mods update with the build.</x:String>
     <x:String x:Key="Settings_ModUpdateOffersAlways">Always</x:String>
     <x:String x:Key="Settings_ModUpdateOffersDaily">Once a day</x:String>
     <x:String x:Key="Settings_ModUpdateOffersWeekly">Once a week</x:String>
     <x:String x:Key="Settings_ModUpdateOffersNever">Never</x:String>
     <!-- Settings and builds, restructured -->
     <x:String x:Key="Settings_SectionLook">Appearance</x:String>
-    <x:String x:Key="Settings_SectionMore">More</x:String>
-    <x:String x:Key="Settings_MoreSummary">Data and game folders, snapshot versions, Minecraft arguments, network check, developer console</x:String>
-    <x:String x:Key="Settings_MoreHint">Rarely needed. All of this worked before; it just sat mixed in with the essentials.</x:String>
-    <x:String x:Key="Settings_BackupsDetails">Schedule, limits and the list of backups</x:String>
     <x:String x:Key="Settings_ForBuild">for the build "{0}"</x:String>
     <x:String x:Key="Builds_More">More</x:String>
     <x:String x:Key="Builds_MemoryHint">Memory and window size for this build are set in Settings → Game while it is selected.</x:String>
@@ -1427,19 +1436,18 @@
     <x:String x:Key="Opt_showAutosaveIndicator">Autosave indicator</x:String>
     <x:String x:Key="Opt_fov">Field of view</x:String>
     <x:String x:Key="Opt_guiScale">GUI scale</x:String>
-    <x:String x:Key="Perf_Title">One-click optimisation</x:String>
-    <x:String x:Key="Perf_Hint">Sets the game's graphics and the memory for this machine. Controls and sound are left alone.</x:String>
-    <x:String x:Key="Perf_Low">Weak PC</x:String>
-    <x:String x:Key="Perf_LowHint">render distance 6, no clouds or shadows</x:String>
+    <x:String x:Key="Perf_Title">Graphics preset</x:String>
+    <x:String x:Key="Perf_Hint">Choosing a preset immediately applies graphics and memory settings to the build.</x:String>
+    <x:String x:Key="Perf_Low">Higher FPS</x:String>
+    <x:String x:Key="Perf_LowHint">6 chunks · no shadows</x:String>
     <x:String x:Key="Perf_Balanced">Balanced</x:String>
-    <x:String x:Key="Perf_BalancedHint">render distance 10, as the game intends</x:String>
-    <x:String x:Key="Perf_High">Maximum</x:String>
-    <x:String x:Key="Perf_HighHint">render distance 16, everything on</x:String>
-    <x:String x:Key="Perf_ModsHint">Presets add no mods. Mods for speed are added by “Speed-up” below: it shows the list first and can be switched back off.</x:String>
+    <x:String x:Key="Perf_BalancedHint">10 chunks · shadows</x:String>
+    <x:String x:Key="Perf_High">Quality</x:String>
+    <x:String x:Key="Perf_HighHint">16 chunks · full particles</x:String>
     <x:String x:Key="Perf_Applied">Done: graphics settings and {0} MB of memory. The game reads them on the next start.</x:String>
     <x:String x:Key="Perf_Failed">Could not apply: {0}</x:String>
     <!-- A preset that can be taken back; the renderer the catalog brings; two renderers in the build check -->
-    <x:String x:Key="Perf_Revert">Put the settings back as they were before the preset</x:String>
+    <x:String x:Key="Perf_Revert">Undo preset</x:String>
     <x:String x:Key="Perf_GameRunning">The game is running: on exit it would write its own settings over these. Close it first.</x:String>
     <x:String x:Key="Perf_OptionsUnreadable">options.txt cannot be read as text, so the preset changed nothing.</x:String>
     <x:String x:Key="Perf_RevertedMemory">Memory: {0} MB again.</x:String>
@@ -1451,7 +1459,7 @@
     <x:String x:Key="Check_FixDisableNamed">Switch off {0}</x:String>
     <!-- "Ускорение": the per-build switch that can be switched back off -->
     <x:String x:Key="Boost_Title">Speed-up</x:String>
-    <x:String x:Key="Boost_Hint">Adds the mods that make the game faster without changing how it plays, and lowers the settings that cost frames. It shows the list first. Switch it off and the mods are switched off and the settings go back to what they were.</x:String>
+    <x:String x:Key="Boost_Hint">Adds performance mods and reduces graphics load. Review the changes before installation and undo them at any time.</x:String>
     <x:String x:Key="Boost_ReviewTitle">What will happen</x:String>
     <x:String x:Key="Boost_ReviewUndo">All of this is written into the build. Switch the speed-up off and the added mods are switched off and the settings return to the values on the left. Anything you change yourself afterwards stays yours.</x:String>
     <x:String x:Key="Boost_Confirm">Switch on</x:String>
@@ -1522,9 +1530,9 @@
     <x:String x:Key="Splash_Loading">Preparing the build</x:String>
     <!-- Scale, graphics card, play time, repair -->
     <x:String x:Key="Settings_UiScale">Interface scale</x:String>
-    <x:String x:Key="Settings_UiScaleHint">In a small window the interface still shrinks to fit whole.</x:String>
-    <x:String x:Key="Settings_DiscreteGpu">Run the game on the discrete graphics card (Windows)</x:String>
-    <x:String x:Key="Settings_DiscreteGpuHint">Before each launch the game's Java is marked "high performance" in the Windows graphics settings. On laptops with two cards the game otherwise runs on the integrated one.</x:String>
+    <x:String x:Key="Settings_UiScaleHint">The interface automatically scales down in small windows.</x:String>
+    <x:String x:Key="Settings_DiscreteGpu">Dedicated graphics card</x:String>
+    <x:String x:Key="Settings_DiscreteGpuHint">Sets Java to high performance in Windows. Useful on laptops with two graphics cards.</x:String>
     <x:String x:Key="Game_Playtime">Played {0}, {1} this week</x:String>
     <x:String x:Key="Game_PlaytimeNone">Play time is counted from the next launch</x:String>
     <x:String x:Key="Game_PlaytimeTotalOnly">Played {0}</x:String>
@@ -1533,9 +1541,16 @@
     <x:String x:Key="Game_PlaceSinglePlayer">Single-player</x:String>
     <x:String x:Key="Discord_OnServer">On a server</x:String>
     <x:String x:Key="Discord_SinglePlayer">In single-player</x:String>
+    <x:String x:Key="Settings_SectionPrivacy">Privacy</x:String>
+    <x:String x:Key="Settings_SectionDiagnostics">Diagnostics</x:String>
+    <x:String x:Key="Settings_ClearSearch">Clear search</x:String>
+    <x:String x:Key="Settings_UnitMb">MB</x:String>
+    <x:String x:Key="Settings_AutoBackup">Automatic backups</x:String>
+    <x:String x:Key="Settings_WindowWidth">Game window width</x:String>
+    <x:String x:Key="Settings_WindowHeight">Game window height</x:String>
     <x:String x:Key="Settings_Search">Search settings</x:String>
-    <x:String x:Key="Settings_SearchEmpty">Nothing found. Try another word; Esc clears the search.</x:String>
-    <x:String x:Key="Settings_SectionStorage">Backups and space</x:String>
+    <x:String x:Key="Settings_SearchEmpty">No matching settings. Try another word.</x:String>
+    <x:String x:Key="Settings_SectionStorage">Storage</x:String>
     <x:String x:Key="Settings_PerfTitle">Graphics</x:String>
     <x:String x:Key="Settings_PerfSub">Sets the in-game graphics and the memory for this computer</x:String>
     <x:String x:Key="Settings_BoostSub">Adds speed mods and lowers the costly settings. Shows the list first; switch it off and everything goes back.</x:String>
@@ -1691,14 +1706,15 @@
     <x:String x:Key="Home_BuildSettings">Mods and build settings</x:String>
     <x:String x:Key="Home_PlayOn">Play on {0}</x:String>
     <x:String x:Key="Home_OnlineShort">{0} online</x:String>
-    <x:String x:Key="Home_ServerQuiet">not responding right now</x:String>
+    <x:String x:Key="Home_ServerQuiet">Player count unavailable</x:String>
     <x:String x:Key="Home_FriendBuild">A friend's build</x:String>
     <x:String x:Key="Home_FriendBuildHint">A build code or an invite from the clipboard</x:String>
-    <x:String x:Key="Home_YourBuilds">Your builds</x:String>
-    <x:String x:Key="Home_AllBuilds">all builds</x:String>
+    <x:String x:Key="Home_YourBuilds">Other builds</x:String>
+    <x:String x:Key="Home_AllBuilds">All builds</x:String>
     <x:String x:Key="Home_NewBuild">New build</x:String>
     <x:String x:Key="Home_MySkin">My skin</x:String>
     <x:String x:Key="Home_SkinFrom">Where the skin comes from</x:String>
+    <x:String x:Key="Home_WinterLights">String lights. Use the arrow keys to select a bulb and Space to break or repair it.</x:String>
     <x:String x:Key="Home_NextPose">Next pose</x:String>
     <x:String x:Key="Home_HappyHalloween">Happy Halloween!</x:String>
     <x:String x:Key="Home_SeasonGreetingClose">Hide until the next holiday</x:String>
@@ -1777,7 +1793,7 @@
     <!-- Playing with friends: a server the player hosts for friends -->
     <x:String x:Key="Nav_Host">Friends</x:String>
     <x:String x:Key="Host_Title">Playing with friends</x:String>
-    <x:String x:Key="Host_Subtitle">Your own server on this computer or a friend's server: one place for both.</x:String>
+    <x:String x:Key="Host_Subtitle">Host a server on this computer or join by invitation.</x:String>
     <x:String x:Key="Host_Another">Another server</x:String>
     <x:String x:Key="Host_PickServer">Which server is shown</x:String>
     <x:String x:Key="Host_TabOverview">Overview</x:String>
@@ -1786,7 +1802,7 @@
     <x:String x:Key="Host_TabSettings">Server settings</x:String>
     <x:String x:Key="Host_TabConsole">Console</x:String>
     <x:String x:Key="Host_EmptyTitle">Your own server for friends</x:String>
-    <x:String x:Key="Host_EmptyText">The launcher sets up a Minecraft server on this computer and takes the game version and the mods from your build. Friends join by an invite: a short code. The server runs while the launcher is open, and nothing is downloaded without your say.</x:String>
+    <x:String x:Key="Host_EmptyText">The server uses your build’s game version and mods. It runs while the launcher is open. You’ll be asked before downloading files.</x:String>
     <x:String x:Key="Host_Create">Create a server</x:String>
     <x:String x:Key="Host_CreateTitle">A new server</x:String>
     <x:String x:Key="Host_CreateBuild">Based on the build</x:String>
@@ -2017,7 +2033,7 @@
     <x:String x:Key="Host_CloseTextTunnel">The game is connected to the friend's server through the launcher. Closing the launcher breaks that connection.</x:String>
     <x:String x:Key="Host_CloseConfirmTunnel">Close anyway</x:String>
     <x:String x:Key="Host_CloseCancel">Keep it open</x:String>
-    <x:String x:Key="Host_HubLead">The server lives on your computer while the launcher is open. No ports to open.</x:String>
+    <x:String x:Key="Host_HubLead">Choose a build to start. No port forwarding is needed.</x:String>
     <x:String x:Key="Host_HubInviteTitle">Call friends over</x:String>
     <x:String x:Key="Host_HubInviteText">The launcher sets up a server from your build and gives you a short code. Your friend pastes it on their side.</x:String>
     <x:String x:Key="Host_HubFromBuild">from the build “{0}”</x:String>
@@ -2175,7 +2191,7 @@
     <x:String x:Key="Skins_TabRandom">Random</x:String>
     <x:String x:Key="Skins_OnFigure">On your figure now</x:String>
     <x:String x:Key="Skins_PickHint">Pick a skin on the left to wear it, change it or put it into the game</x:String>
-    <x:String x:Key="Skins_Subtitle">Your skin library: keep skins, draw them, and put them on your figure in the launcher. Other players see a skin only through the skin system their server uses - that is what publishing is for.</x:String>
+    <x:String x:Key="Skins_Subtitle">Change your launcher skin here. To show it to other players, publish it through the skin service your server uses.</x:String>
     <x:String x:Key="Skins_New">New skin</x:String>
     <x:String x:Key="Skins_NewFrom">START FROM</x:String>
     <x:String x:Key="Skins_NewSteve">Steve</x:String>
@@ -2195,7 +2211,7 @@
     <x:String x:Key="Skins_NickNotFound">No skin was found for «{0}»: there is no such player, or they wear the default one.</x:String>
     <x:String x:Key="Skins_NickAdded">The skin of «{0}» is now in the library.</x:String>
     <x:String x:Key="Skins_RandomTitle">Random skins</x:String>
-    <x:String x:Key="Skins_RandomText">Skins other people uploaded recently: look, save one you like and make it your own. The feed is public and nobody curates it; the skins have no names. Taken from mineskin.org when you press the button.</x:String>
+    <x:String x:Key="Skins_RandomText">Load recent, uncurated uploads from mineskin.org. You can save and edit any skin.</x:String>
     <x:String x:Key="Skins_RandomShow">Show</x:String>
     <x:String x:Key="Skins_RandomMore">Show others</x:String>
     <x:String x:Key="Skins_RandomLoading">Loading skins…</x:String>
@@ -2216,7 +2232,7 @@
     <x:String x:Key="Skins_WornTag">Worn</x:String>
     <x:String x:Key="Skins_WornPill">Worn in the launcher</x:String>
     <x:String x:Key="Skins_EmptyTitle">The library is empty so far</x:String>
-    <x:String x:Key="Skins_EmptyText">Draw a new skin, add a PNG from this computer, or save the skin your figure wears now. Files of 64×64 fit, and so do the old 64×32 ones - the launcher converts those to the new layout.</x:String>
+    <x:String x:Key="Skins_EmptyText">Create a skin, find one by nickname or add a 64×64 or 64×32 PNG.</x:String>
     <x:String x:Key="Skins_DropHint">A skin PNG can be dropped straight onto this page.</x:String>
     <x:String x:Key="Skins_DropHere">Drop to add to the library</x:String>
     <x:String x:Key="Skins_DropHereHint">PNG files of 64×64 and 64×32 fit</x:String>

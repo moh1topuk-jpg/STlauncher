@@ -72,20 +72,31 @@ public sealed class DownloadClient
         long bytes = 0;
         var errors = new ConcurrentBag<(DownloadItem Item, Exception Error)>();
 
-        using var throttle = new SemaphoreSlim(Math.Max(1, MaxConcurrency));
-
-        var tasks = items.Select(async item =>
+        long lastProgress = Environment.TickCount64 - 100;
+        void Report(DownloadItem item, bool error)
         {
-            await throttle.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var done = Interlocked.Increment(ref completed);
+            if (progress is null) return;
+            lock (errors)
+            {
+                var now = Environment.TickCount64;
+                if (done < total && !error && now - lastProgress < 80) return;
+                lastProgress = now;
+                progress.Report(new DownloadProgress(Volatile.Read(ref completed), total, Interlocked.Read(ref bytes),
+                    Volatile.Read(ref failed), item.DestinationPath));
+            }
+        }
+
+        async ValueTask Process(DownloadItem item, CancellationToken token)
+        {
             try
             {
-                if (await EnsureFileAsync(item, cancellationToken).ConfigureAwait(false))
+                if (await EnsureFileAsync(item, token).ConfigureAwait(false))
                 {
                     Interlocked.Add(ref bytes, item.Size);
                 }
 
-                var done = Interlocked.Increment(ref completed);
-                progress?.Report(new DownloadProgress(done, total, Interlocked.Read(ref bytes), failed, item.DestinationPath));
+                Report(item, false);
             }
             catch (OperationCanceledException)
             {
@@ -95,19 +106,18 @@ public sealed class DownloadClient
             {
                 _logger?.LogWarning(ex, "Failed to download {Url}", item.Url);
                 errors.Add((item, ex));
-                var failedNow = Interlocked.Increment(ref failed);
-                var done = Interlocked.Increment(ref completed);
-                progress?.Report(new DownloadProgress(done, total, Interlocked.Read(ref bytes), failedNow, item.DestinationPath));
+                Interlocked.Increment(ref failed);
+                Report(item, true);
             }
-            finally
-            {
-                throttle.Release();
-            }
-        }).ToArray();
+        }
 
         try
         {
-            await Task.WhenAll(tasks).ConfigureAwait(false);
+            await Parallel.ForEachAsync(items, new ParallelOptions
+            {
+                MaxDegreeOfParallelism = Math.Max(1, MaxConcurrency),
+                CancellationToken = cancellationToken
+            }, Process).ConfigureAwait(false);
         }
         finally
         {
@@ -391,7 +401,7 @@ public sealed class DownloadClient
         }
     }
 
-    private bool IsValid(DownloadItem item)
+    internal bool IsValid(DownloadItem item)
     {
         var info = new FileInfo(item.DestinationPath);
 

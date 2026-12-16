@@ -14,8 +14,6 @@ namespace STlauncher.App.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel
 {
-    /// <summary>How far back a freeze still counts for the anonymous usage report.</summary>
-    private static readonly TimeSpan FreezeCountWindow = TimeSpan.FromDays(7);
 
     private readonly Dictionary<string, Func<MainWindowViewModel, bool>?> _busyFlagReaders = new(StringComparer.Ordinal);
     private ActivitySnapshot? _activity;
@@ -87,22 +85,6 @@ public partial class MainWindowViewModel
     }
 
     private FreezeReportStore FreezeReports => FreezeReportStore.In(_paths.Root);
-
-    /// <summary>
-    /// Freezes over the last week, as a bare number: the only thing about them that may
-    /// leave the machine without the player sending a report by hand.
-    /// </summary>
-    private int RecentFreezeCount()
-    {
-        try
-        {
-            return FreezeReports.CountSince(DateTimeOffset.Now - FreezeCountWindow);
-        }
-        catch (Exception)
-        {
-            return 0;
-        }
-    }
 
     /// <summary>The kept freeze reports, into the support zip under freezes/.</summary>
     private void AddFreezeReports(ZipArchive zip)

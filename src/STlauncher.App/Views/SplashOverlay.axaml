@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:STlauncher.App.Controls"
+             xmlns:vm="using:STlauncher.App.ViewModels"
+             x:DataType="vm:MainWindowViewModel"
              x:Class="STlauncher.App.Views.SplashOverlay">
 
     <!-- The first two seconds: the window's own ground as a stage, the sparks gather into a
@@ -27,7 +29,7 @@
         <!-- The same artwork as the rail logo, so the landing is seamless. -->
         <Border Name="Mark" Width="84" Height="84" CornerRadius="25" Opacity="0" ClipToBounds="True"
                 Background="#7E1B31" RenderTransformOrigin="50%,50%">
-            <Image Source="/Assets/server-logo.png" Stretch="UniformToFill"/>
+            <Image Source="{Binding Artwork.Logo}" Stretch="UniformToFill"/>
         </Border>
 
         <!-- A caption in the look's own voice: mono, spaced, muted in either theme. -->

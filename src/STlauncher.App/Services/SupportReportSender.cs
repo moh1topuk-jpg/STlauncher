@@ -34,7 +34,6 @@ public sealed class SupportReportSender
         string nickname,
         string version,
         string comment,
-        string installId,
         CancellationToken cancellationToken = default)
     {
         var info = new FileInfo(zipPath);
@@ -54,7 +53,6 @@ public sealed class SupportReportSender
         form.Add(new StringContent(nickname), "\"nick\"");
         form.Add(new StringContent(version), "\"version\"");
         form.Add(new StringContent(comment), "\"comment\"");
-        form.Add(new StringContent(installId), "\"install\"");
 
         await using var stream = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         var file = new StreamContent(stream);

@@ -116,6 +116,14 @@ public sealed class InstanceManager
 
     public Instance Create(string name, string? id = null)
     {
+        var instance = Draft(name, id);
+        Save(instance);
+        return instance;
+    }
+
+    /// <summary>For staged imports. Publish with Save only after the files are ready.</summary>
+    public Instance Draft(string name, string? id = null)
+    {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("Instance name must not be empty.", nameof(name));
@@ -130,15 +138,12 @@ public sealed class InstanceManager
             throw new InvalidOperationException($"Instance '{instanceId}' already exists.");
         }
 
-        var instance = new Instance
+        return new Instance
         {
             Id = instanceId,
             Name = name.Trim(),
             CreatedAt = DateTimeOffset.UtcNow
         };
-
-        Save(instance);
-        return instance;
     }
 
     public void Save(Instance instance)

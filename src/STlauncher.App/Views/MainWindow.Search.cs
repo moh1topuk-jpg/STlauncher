@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -8,7 +7,6 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using STlauncher.App.ViewModels;
-using STlauncher.App.Views.Pages;
 
 namespace STlauncher.App.Views;
 
@@ -143,10 +141,8 @@ public partial class MainWindow
             return;
         }
 
-        var box = this.GetVisualDescendants()
-            .OfType<SettingsPage>()
-            .FirstOrDefault()
-            ?.FindControl<TextBox>("SearchBox");
+        if (!_pages.TryGetValue(ShellSection.Settings, out var page)) return;
+        var box = page.FindControl<TextBox>("SearchBox");
 
         if (box is not null && !string.Equals(box.Text ?? string.Empty, viewModel.SettingsSearchText, StringComparison.Ordinal))
         {

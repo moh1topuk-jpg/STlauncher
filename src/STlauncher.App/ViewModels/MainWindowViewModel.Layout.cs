@@ -39,7 +39,17 @@ public partial class MainWindowViewModel
     private void CloseBuildSettings() => IsBuildSettingsOpen = false;
 
     /// <summary>The tab to return to when the catalog closes: the one it was opened from.</summary>
-    private BuildTab _tabBeforeCatalog = BuildTab.Mods;
+    private BuildTab TabBeforeCatalog { get; set; } = BuildTab.Mods;
+
+    // The catalog may be created after the player has already switched away
+    // from the source tab. Its caption and action use the same destination.
+    public string CatalogBackLabel => TabBeforeCatalog switch
+    {
+        BuildTab.Mods => Localize("Catalog_BackMods", "To the build's mods"),
+        BuildTab.ResourcePacks => Localize("Catalog_BackPacks", "To the build's resource packs"),
+        BuildTab.Shaders => Localize("Catalog_BackShaders", "To the build's shaders"),
+        _ => Localize("Catalog_Back", "To the build")
+    };
 
     [RelayCommand]
     private void OpenCatalogForMods()
@@ -49,7 +59,7 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private void CloseCatalog() => BuildTab = _tabBeforeCatalog;
+    private void CloseCatalog() => BuildTab = TabBeforeCatalog;
 
     // ===================== Builds: the mod list's slices =====================
 
@@ -109,22 +119,6 @@ public partial class MainWindowViewModel
         ModsScope.Disabled => !mod.Enabled,
         _ => true
     };
-
-    // ===================== Settings: what is folded =====================
-
-    /// <summary>"More": the rarely needed settings, folded to one line until asked for.</summary>
-    [ObservableProperty]
-    private bool _isMoreSettingsOpen;
-
-    [RelayCommand]
-    private void ToggleMoreSettings() => IsMoreSettingsOpen = !IsMoreSettingsOpen;
-
-    /// <summary>The backup schedule, limits and list, folded under the one-line summary.</summary>
-    [ObservableProperty]
-    private bool _isBackupDetailsOpen;
-
-    [RelayCommand]
-    private void ToggleBackupDetails() => IsBackupDetailsOpen = !IsBackupDetailsOpen;
 
     /// <summary>Memory and resolution on the settings page belong to the build that is open.</summary>
     public string GameSettingsScopeLabel => SelectedInstance is null

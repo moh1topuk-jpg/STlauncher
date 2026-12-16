@@ -195,7 +195,7 @@ public partial class MainWindowViewModel
                 UpdateStatus = Localize("Update_Checking", "Checking for updates…");
             }
 
-            var status = await _updates.CheckAsync();
+            var status = await _updates.CheckAsync(compareAll: announce);
             ReportUpdateOutcome(status);
 
             foreach (var (source, failure) in _updates.LastFailures)

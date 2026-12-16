@@ -117,7 +117,8 @@ internal static class FrameClock
         }
 
         // Hidden to the tray is not minimised: the window keeps its state and only stops being shown.
-        if (!window.IsVisible || window.WindowState == WindowState.Minimized)
+        if (!window.IsVisible || window.WindowState == WindowState.Minimized ||
+            window is Views.MainWindow { IsCoveredBySplash: true })
         {
             return Watching.NotAtAll;
         }

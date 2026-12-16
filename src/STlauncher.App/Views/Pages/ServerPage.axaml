@@ -26,6 +26,8 @@
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
         </Style>
         <Style Selector="Border.stat TextBlock.sub">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="MaxLines" Value="2"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
 
@@ -39,39 +41,43 @@
 
     <Panel>
         <ScrollViewer>
-            <StackPanel Margin="40,22,40,28" Spacing="16" MaxWidth="1240">
+            <StackPanel Margin="28,8,28,18" Spacing="16" MaxWidth="1240">
 
                 <!-- ======== The server and the one thing to do with it ======== -->
                 <Border Classes="panel tint" Padding="22,20,22,20">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                         <Border Width="72" Height="72" CornerRadius="17" Background="{DynamicResource FieldBrush}"
                                 BorderBrush="{DynamicResource FieldEdgeBrush}" BorderThickness="1"
                                 ClipToBounds="True" VerticalAlignment="Center">
-                            <Image Source="{Binding ServerIcon}" Stretch="UniformToFill" Width="70" Height="70"/>
+                            <Image Source="{Binding ServerBadge}" Stretch="UniformToFill" Width="70" Height="70"/>
                         </Border>
 
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
-                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12">
-                                <TextBlock Text="{Binding ServerName}" Classes="page-title large" VerticalAlignment="Center"/>
-                                <!-- Alive or not: said beside the name. -->
-                                <Border Grid.Column="1" Classes="chip" Padding="10,4" Margin="0,4,0,0">
+                            <WrapPanel ItemSpacing="12" LineSpacing="5">
+                                <TextBlock MaxWidth="260" Text="{Binding ServerName}" Classes="page-title" VerticalAlignment="Center"/>
+                                <!-- Distinguish a dated observation from a direct response. -->
+                                <Border Classes="chip" Padding="10,4" Margin="0,4,0,0">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <Ellipse Classes="dot" IsVisible="{Binding IsServerOnline}"/>
-                                        <Ellipse Classes="dot off" IsVisible="{Binding !IsServerOnline}"/>
+                                        <Ellipse Classes="dot warn" IsVisible="{Binding IsServerPending}"/>
+                                        <Ellipse Classes="dot warn" IsVisible="{Binding HasRecentCount}"/>
+                                        <Ellipse Classes="dot off" IsVisible="{Binding IsServerOffline}"/>
                                         <TextBlock Text="{DynamicResource Server_Online}" IsVisible="{Binding IsServerOnline}"/>
-                                        <TextBlock Text="{DynamicResource Server_OfflineTag}" IsVisible="{Binding !IsServerOnline}"/>
+                                        <TextBlock Text="{DynamicResource Server_CheckingOnline}" IsVisible="{Binding IsServerPending}"/>
+                                        <TextBlock Text="{DynamicResource Server_OfflineTag}" IsVisible="{Binding IsServerOffline}"/>
+                                        <TextBlock Text="{DynamicResource Server_LastReading}" IsVisible="{Binding HasRecentCount}"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Grid.Column="2" Text="{Binding ServerVersion}" Classes="mono" VerticalAlignment="Center"
+                                <TextBlock Text="{Binding ServerVersion}" Classes="mono" VerticalAlignment="Center"
                                            Margin="0,4,0,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsServerOnline}"/>
-                            </Grid>
+                            </WrapPanel>
 
                             <!-- The address, to hand to a friend or another launcher, and what the server says of itself. -->
-                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12">
+                            <WrapPanel ItemSpacing="12" LineSpacing="6">
                                 <Border CornerRadius="9" Padding="12,3,3,3" BorderThickness="1"
                                         Background="{DynamicResource FieldBrush}" BorderBrush="{DynamicResource FieldEdgeBrush}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <TextBlock controls:Streamer.Address="{Binding ServerAddress}" Classes="mono" FontSize="13.5" VerticalAlignment="Center"
+                                        <TextBlock controls:Streamer.Address="{Binding ServerAddress}" MaxWidth="220" TextTrimming="CharacterEllipsis" Classes="mono" FontSize="13.5" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
                                         <Button Classes="icon" Command="{Binding CopyServerAddressCommand}"
                                                 ToolTip.Tip="{DynamicResource Server_CopyAddress}">
@@ -80,16 +86,16 @@
                                     </StackPanel>
                                 </Border>
                                 <!-- "Why does it lag?" beside the address it measures; the result opens below. -->
-                                <Button Grid.Column="1" Classes="small" VerticalAlignment="Center"
+                                <Button Classes="small" VerticalAlignment="Center"
                                         Command="{Binding RunLagCheckCommand}" IsEnabled="{Binding !IsLagCheckRunning}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <PathIcon Data="{StaticResource IconChart}" Classes="small"/>
                                         <TextBlock Text="{DynamicResource Lag_Title}"/>
                                     </StackPanel>
                                 </Button>
-                                <TextBlock Grid.Column="2" Text="{Binding ServerMotd}" Classes="muted" VerticalAlignment="Center"
+                                <TextBlock Text="{Binding ServerMotd}" Classes="muted" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" MaxLines="1" ToolTip.Tip="{Binding ServerMotd}"/>
-                            </Grid>
+                            </WrapPanel>
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -103,7 +109,7 @@
                                     ToolTip.Tip="{Binding ServerJoinHint}">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <PathIcon Data="{StaticResource IconPlay}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding PlayOnServerLabel}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding PlayOnServerLabel}" MaxWidth="210" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -135,9 +141,10 @@
                 <UniformGrid Columns="5" ColumnSpacing="12">
                     <Border Classes="panel stat">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="{DynamicResource Server_TileOnline}" Classes="muted"/>
-                            <TextBlock Text="{Binding ServerOnlineValue}" Classes="figure"/>
-                            <TextBlock Text="{Binding ServerOnlineCaption}" Classes="sub"/>
+                            <TextBlock Text="{DynamicResource Server_TileOnline}" Classes="muted" IsVisible="{Binding !HasRecentCount}"/>
+                            <TextBlock Text="{DynamicResource Server_LastReading}" Classes="muted" IsVisible="{Binding HasRecentCount}"/>
+                            <TextBlock Text="{Binding DisplayedOnline}" Classes="figure"/>
+                            <TextBlock Text="{Binding DisplayedOnlineCaption}" Classes="sub"/>
                         </StackPanel>
                     </Border>
                     <Border Classes="panel stat">

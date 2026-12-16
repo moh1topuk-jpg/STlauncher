@@ -21,7 +21,7 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private async Task RepairBuildAsync()
     {
-        if (SelectedInstance is not { } instance || IsBusy || IsGameRunning || IsBuildSyncBusy)
+        if (SelectedInstance is not { } instance || IsMovingData || IsRestoringBackup || IsBusy || IsGameRunning || IsBuildSyncBusy)
         {
             return;
         }

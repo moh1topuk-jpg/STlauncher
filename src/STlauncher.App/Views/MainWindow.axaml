@@ -17,8 +17,14 @@
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome"
         ExtendClientAreaTitleBarHeightHint="-1"
-        Icon="/Assets/app.ico"
+        Icon="{Binding Artwork.Icon}"
         Title="STlauncher">
+
+    <Window.Styles>
+        <Style Selector="StackPanel#RailSections.compact Button.rail">
+            <Setter Property="Padding" Value="0,5"/>
+        </Style>
+    </Window.Styles>
 
     <Window.KeyBindings>
         <KeyBinding Gesture="Escape" Command="{Binding CloseLightboxCommand}"/>
@@ -28,11 +34,12 @@
          everything keeps its place, only smaller. The factor is set from the window size. -->
     <LayoutTransformControl Name="Zoom">
     <Panel>
+    <Panel Name="ShellContent">
     <!-- The window's ground: one soft light of the accent, off to the right. A still
          gradient, painted once; pages lie on it without a fill of their own. -->
     <Border Background="{DynamicResource GroundGlowBrush}" IsHitTestVisible="False"/>
 
-    <Grid ColumnDefinitions="76,*">
+    <Grid ColumnDefinitions="76,*" IsEnabled="{Binding CanEditData}">
 
         <!-- ============ Rail ============
              76 px, the full height of the window: the mark, the sections (settings the
@@ -45,99 +52,101 @@
 
                 <Border Name="RailLogo" Grid.Row="0" Width="36" Height="36" CornerRadius="10" ClipToBounds="True"
                         Margin="0,0,0,14" HorizontalAlignment="Center">
-                    <Image Source="/Assets/server-logo.png" Stretch="UniformToFill"/>
+                    <Image Source="{Binding Artwork.Logo}" Stretch="UniformToFill"/>
                 </Border>
 
                 <!-- The sections, top down; settings is the last of them, where the hand
                      expects it. Each is a pill with a bar of the accent at the rail's edge
                      while the player is in it (Border.rail-mark). -->
-                <StackPanel Grid.Row="1" Spacing="6">
-                    <Panel>
-                        <Border Classes="rail-mark" Classes.active="{Binding IsGameSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsGameSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Game">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconHome}"/>
-                                <TextBlock Text="{DynamicResource Nav_Game}" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                    <Panel>
-                        <Border Classes="rail-mark" Classes.active="{Binding IsBuildsSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsBuildsSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Builds">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconBuilds}"/>
-                                <TextBlock Text="{DynamicResource Nav_Builds}" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                    <!-- Mods: the catalog of Modrinth and CurseForge, in plain sight. -->
-                    <Panel>
-                        <Border Classes="rail-mark" Classes.active="{Binding IsModsSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsModsSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Mods">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconMods}"/>
-                                <TextBlock Text="{DynamicResource Nav_Mods}" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                    <!-- Skins: the library and the editor. -->
-                    <Panel>
-                        <Border Classes="rail-mark" Classes.active="{Binding IsSkinsSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsSkinsSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Skins">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconSkins}"/>
-                                <TextBlock Text="{DynamicResource Nav_Skins}" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                    <!-- Friends: the player's own server for friends, and the servers friends invited them to. -->
-                    <Panel>
-                        <Border Classes="rail-mark" Classes.active="{Binding IsHostSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsHostSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Host">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconHost}"/>
-                                <TextBlock Text="{DynamicResource Nav_Host}" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                    <Panel>
-                        <Border Classes="rail-mark" Classes.active="{Binding IsServerSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsServerSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Server">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconStar}"/>
-                                <!-- The server has a name; the tab wears it. -->
-                                <TextBlock Text="{Binding ServerName}" HorizontalAlignment="Center"
-                                           MaxWidth="58" TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                    <Panel>
-                        <Border Classes="rail-mark" Classes.active="{Binding IsSettingsSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsSettingsSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Settings">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconSettings}"/>
-                                <TextBlock Text="{DynamicResource Nav_Settings}" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                    <Panel IsVisible="{Binding ShowDeveloperConsole}">
-                        <Border Classes="rail-mark" Classes.active="{Binding IsConsoleSection}"/>
-                        <Button Classes="rail" Classes.active="{Binding IsConsoleSection}" HorizontalAlignment="Center"
-                                Command="{Binding SelectSectionCommand}" CommandParameter="Console">
-                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconConsole}"/>
-                                <TextBlock Text="{DynamicResource Nav_Console}" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </Panel>
-                </StackPanel>
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="4" Name="RailSections">
+                        <Panel>
+                            <Border Classes="rail-mark" Classes.active="{Binding IsGameSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{DynamicResource Nav_Game}" Classes.active="{Binding IsGameSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Game">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconHome}"/>
+                                    <TextBlock Text="{DynamicResource Nav_Game}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <Panel>
+                            <Border Classes="rail-mark" Classes.active="{Binding IsBuildsSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{DynamicResource Nav_Builds}" Classes.active="{Binding IsBuildsSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Builds">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconBuilds}"/>
+                                    <TextBlock Text="{DynamicResource Nav_Builds}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <!-- Mods: the catalog of Modrinth and CurseForge, in plain sight. -->
+                        <Panel>
+                            <Border Classes="rail-mark" Classes.active="{Binding IsModsSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{DynamicResource Nav_Mods}" Classes.active="{Binding IsModsSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Mods">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconMods}"/>
+                                    <TextBlock Text="{DynamicResource Nav_Mods}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <!-- Skins: the library and the editor. -->
+                        <Panel>
+                            <Border Classes="rail-mark" Classes.active="{Binding IsSkinsSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{DynamicResource Nav_Skins}" Classes.active="{Binding IsSkinsSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Skins">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconSkins}"/>
+                                    <TextBlock Text="{DynamicResource Nav_Skins}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <!-- Friends: the player's own server for friends, and the servers friends invited them to. -->
+                        <Panel>
+                            <Border Classes="rail-mark" Classes.active="{Binding IsHostSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{DynamicResource Nav_Host}" Classes.active="{Binding IsHostSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Host">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconHost}"/>
+                                    <TextBlock Text="{DynamicResource Nav_Host}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <Panel>
+                            <Border Classes="rail-mark" Classes.active="{Binding IsServerSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{Binding ServerName}" Classes.active="{Binding IsServerSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Server">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconStar}"/>
+                                    <!-- The server has a name; the tab wears it. -->
+                                    <TextBlock Text="{Binding ServerName}" HorizontalAlignment="Center"
+                                               MaxWidth="58" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <Panel>
+                            <Border Classes="rail-mark" Classes.active="{Binding IsSettingsSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{DynamicResource Nav_Settings}" Classes.active="{Binding IsSettingsSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Settings">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconSettings}"/>
+                                    <TextBlock Text="{DynamicResource Nav_Settings}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                        <Panel IsVisible="{Binding ShowDeveloperConsole}">
+                            <Border Classes="rail-mark" Classes.active="{Binding IsConsoleSection}"/>
+                            <Button Classes="rail" AutomationProperties.Name="{DynamicResource Nav_Console}" Classes.active="{Binding IsConsoleSection}" HorizontalAlignment="Center"
+                                    Command="{Binding SelectSectionCommand}" CommandParameter="Console">
+                                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconConsole}"/>
+                                    <TextBlock Text="{DynamicResource Nav_Console}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <StackPanel Grid.Row="2" Spacing="6" HorizontalAlignment="Center">
                     <!-- Always visible, never in the way: the version, or the update waiting. -->
@@ -254,13 +263,13 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Button Classes="chrome" Click="OnMinimizeClick" ToolTip.Tip="{DynamicResource Common_Minimize}">
+                        <Button Classes="chrome" Click="OnMinimizeClick" AutomationProperties.Name="{DynamicResource Common_Minimize}" ToolTip.Tip="{DynamicResource Common_Minimize}">
                             <PathIcon Data="{StaticResource IconMinimize}"/>
                         </Button>
-                        <Button Classes="chrome" Click="OnMaximizeClick" ToolTip.Tip="{DynamicResource Common_Maximize}">
+                        <Button Classes="chrome" Click="OnMaximizeClick" AutomationProperties.Name="{DynamicResource Common_Maximize}" ToolTip.Tip="{DynamicResource Common_Maximize}">
                             <PathIcon Data="{StaticResource IconMaximize}"/>
                         </Button>
-                        <Button Classes="chrome chrome-close" Click="OnCloseClick" ToolTip.Tip="{DynamicResource Common_Close}">
+                        <Button Classes="chrome chrome-close" Click="OnCloseClick" AutomationProperties.Name="{DynamicResource Common_Close}" ToolTip.Tip="{DynamicResource Common_Close}">
                             <PathIcon Data="{StaticResource IconClose}"/>
                         </Button>
                     </StackPanel>
@@ -292,17 +301,9 @@
                 </Grid>
             </Border>
 
-            <Panel Grid.Row="2">
-                <pages:GamePage IsVisible="{Binding IsGameSection}" controls:Reveal.OnVisible="True"/>
-                <pages:BuildsPage IsVisible="{Binding IsBuildsSection}" controls:Reveal.OnVisible="True"/>
-                <pages:ModsPage IsVisible="{Binding IsModsSection}" controls:Reveal.OnVisible="True"/>
-                <pages:ServerPage IsVisible="{Binding IsServerSection}" controls:Reveal.OnVisible="True"/>
-                <pages:ConsolePage IsVisible="{Binding IsConsoleSection}" controls:Reveal.OnVisible="True"/>
-                <pages:SettingsPage IsVisible="{Binding IsSettingsSection}" controls:Reveal.OnVisible="True"/>
-                <!-- Skins -->
-                <pages:SkinsPage IsVisible="{Binding IsSkinsSection}" controls:Reveal.OnVisible="True"/>
-                <!-- Playing with friends -->
-                <pages:HostPage IsVisible="{Binding IsHostSection}" controls:Reveal.OnVisible="True"/>
+            <!-- Create each other section once, on its first visit (MainWindow.Pages.cs). -->
+            <Panel Grid.Row="2" Name="PageDeck">
+                <pages:GamePage Name="HomePage" controls:Reveal.OnVisible="True"/>
             </Panel>
 
             <!-- Status line: quiet by default, a progress bar only while loading. -->
@@ -385,8 +386,10 @@
          code puts a SearchPalette in it then, so a search nobody uses costs nothing. -->
     <ContentControl Name="SearchHost" IsVisible="{Binding IsSearchOpen}"/>
 
+    </Panel>
     <!-- The start: sparks, the mark, and the screen showing through when the build is ready. -->
-    <views:SplashOverlay Name="Splash" IsReady="{Binding IsStartupReady}"/>
+    <views:SplashOverlay Name="Splash" IsReady="{Binding IsStartupReady}"
+                         IsServerPending="{Binding IsServerPending}"/>
     </Panel>
     </LayoutTransformControl>
 </Window>

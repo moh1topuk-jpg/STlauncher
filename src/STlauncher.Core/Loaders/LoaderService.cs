@@ -84,7 +84,7 @@ public sealed partial class LoaderService
                 _ => Array.Empty<LoaderVersion>()
             };
         }
-        catch (Exception) when (TryReadLoaderList(cachePath, TimeSpan.MaxValue) is { } stale)
+        catch (Exception) when (!cancellationToken.IsCancellationRequested && TryReadLoaderList(cachePath, TimeSpan.MaxValue) is { } stale)
         {
             _logger?.LogWarning("Loader list fetch failed for {Kind} {Version}; using the cached copy.", kind, gameVersion);
             return stale;

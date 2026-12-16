@@ -22,7 +22,10 @@ public partial class MainWindowViewModel
     public bool IsDefaultDataDirectory => DataLocation.IsSame(_paths.Root, DataLocation.DefaultRoot);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditData))]
     private bool _isMovingData;
+
+    public bool CanEditData => !IsMovingData && !IsRestoringBackup;
 
     [ObservableProperty]
     private string _dataMoveStatus = string.Empty;
@@ -96,6 +99,14 @@ public partial class MainWindowViewModel
 
     private async Task MoveDataToAsync(string target)
     {
+        if (_settingsHeld || IsMovingData || IsRestoringBackup || IsBusy || IsGameRunning || IsBuildSyncBusy ||
+            IsModsBusy || IsBrowserBusy || IsBuildImportBusy || IsPreparing || IsBackupWriting ||
+            IsHostBusy || _hosting.Runner.Running.Count > 0)
+        {
+            DataMoveStatus = Localize("DataFolder_Busy", "Wait for the game and downloads to finish first");
+            return;
+        }
+
         if (DataLocation.IsSame(target, _paths.Root))
         {
             DataMoveStatus = Localize("DataFolder_Same", "That is the current folder");
@@ -111,7 +122,7 @@ public partial class MainWindowViewModel
         {
             IsMovingData = true;
 
-            var size = DataDirectoryMover.EstimateSize(_paths.Root);
+            var size = await Task.Run(() => DataDirectoryMover.EstimateSize(_paths.Root));
             DataMoveStatus = Localize("DataFolder_Moving", "Moving {0} to {1}…", FormatSize(size), target);
             AppendConsole($"[data] moving {_paths.Root} -> {target}");
 
@@ -121,11 +132,7 @@ public partial class MainWindowViewModel
             // A save still waiting goes into the file before the file is carried across.
             FlushSettings();
 
-            var result = await DataDirectoryMover.MoveAsync(_paths.Root, target, progress);
-
-            // The pointer is written only once every file is across; the launcher
-            // reads it on the next start, which comes right now.
-            DataLocation.Write(DataLocation.IsSame(target, DataLocation.DefaultRoot) ? null : target);
+            var result = await DataDirectoryMover.RelocateAsync(_paths.Root, target, progress);
 
             AppendConsole($"[data] moved {result.Files} file(s), {result.Bytes} bytes; not removed: {string.Join(", ", result.NotRemoved)}");
             DataMoveStatus = Localize("DataFolder_Done", "Moved {0} file(s). Restarting the launcher…", result.Files);

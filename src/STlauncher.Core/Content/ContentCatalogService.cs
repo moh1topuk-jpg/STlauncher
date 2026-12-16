@@ -131,7 +131,7 @@ public sealed class ContentCatalogService
     {
         using var race = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
-        var attempts = new List<Task<(string Url, ContentCatalog? Catalog, Exception? Error)>>
+        var attempts = new List<Task<(string Url, ContentCatalog? Catalog, string? Json, Exception? Error)>>
         {
             FetchOneAsync(CatalogUrl!, TimeSpan.Zero, race.Token)
         };
@@ -148,12 +148,21 @@ public sealed class ContentCatalogService
             var finished = await Task.WhenAny(attempts).ConfigureAwait(false);
             attempts.Remove(finished);
 
-            var (url, catalog, exception) = await finished.ConfigureAwait(false);
+            var (url, catalog, json, exception) = await finished.ConfigureAwait(false);
 
             if (catalog is not null)
             {
                 // The others are still in flight; nobody needs their answer now.
                 race.Cancel();
+                try
+                {
+                    Directory.CreateDirectory(_paths.Meta);
+                    AtomicFile.WriteAllText(CachePath, json!);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger?.LogWarning(ex, "Cannot cache catalog.");
+                }
                 return (catalog, null);
             }
 
@@ -167,7 +176,7 @@ public sealed class ContentCatalogService
         return (null, string.Join("; ", errors));
     }
 
-    private async Task<(string Url, ContentCatalog? Catalog, Exception? Error)> FetchOneAsync(
+    private async Task<(string Url, ContentCatalog? Catalog, string? Json, Exception? Error)> FetchOneAsync(
         string url,
         TimeSpan delay,
         CancellationToken cancellationToken)
@@ -185,20 +194,18 @@ public sealed class ContentCatalogService
             var json = await _http.GetStringAsync(url, timeout.Token).ConfigureAwait(false);
             var catalog = Parse(json);
 
-            Directory.CreateDirectory(_paths.Meta);
-            AtomicFile.WriteAllText(CachePath, json);
 
             _logger?.LogInformation("Loaded catalog '{Name}' from {Url}.", catalog.Name, url);
-            return (url, catalog, null);
+            return (url, catalog, json, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Another address won, or the caller gave up: not a failure of this one.
-            return (url, null, null);
+            return (url, null, null, null);
         }
         catch (Exception ex)
         {
-            return (url, null, ex);
+            return (url, null, null, ex);
         }
     }
 

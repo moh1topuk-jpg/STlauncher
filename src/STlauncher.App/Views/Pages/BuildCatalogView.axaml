@@ -34,7 +34,7 @@
                         IsVisible="{Binding !IsModsSection}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <PathIcon Data="{StaticResource IconChevronLeft}" Width="11" Height="11"/>
-                        <TextBlock Name="BackLabel" Text="{DynamicResource Catalog_Back}" FontWeight="Bold"/>
+                        <TextBlock Name="BackLabel" Text="{Binding CatalogBackLabel}" FontWeight="Bold"/>
                     </StackPanel>
                 </Button>
                 <Border Classes="segments" VerticalAlignment="Center">
@@ -94,7 +94,7 @@
                 </Border>
                 <Button Grid.Column="1" Classes="accent-soft" Height="36" Padding="18,0" FontWeight="Bold"
                         Content="{DynamicResource Mods_Search}"
-                        Command="{Binding SearchModsCommand}" IsEnabled="{Binding !IsBrowserBusy}"/>
+                        Command="{Binding SearchModsCommand}" IsEnabled="{Binding CanSearchCatalog}"/>
             </Grid>
 
             <!-- One row of chips that scrolls sideways: wrapped, nineteen of them
@@ -230,6 +230,18 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                <StackPanel IsVisible="{Binding IsSearchingCatalog}" VerticalAlignment="Center"
+                            HorizontalAlignment="Center" Spacing="12">
+                    <TextBlock Text="{DynamicResource Catalog_Searching}" HorizontalAlignment="Center" Classes="sub"/>
+                    <ProgressBar Width="180" Height="3" IsIndeterminate="{Binding IsSearchingCatalog}"
+                                 AutomationProperties.Name="{DynamicResource Catalog_Searching}"/>
+                </StackPanel>
+                <StackPanel IsVisible="{Binding HasCatalogError}" VerticalAlignment="Center" Spacing="12"
+                            HorizontalAlignment="Center" MaxWidth="400">
+                    <TextBlock Text="{Binding CatalogError}" TextWrapping="Wrap" TextAlignment="Center" Classes="sub"/>
+                    <Button Classes="accent-soft" HorizontalAlignment="Center" Content="{DynamicResource Catalog_RetrySearch}"
+                            Command="{Binding SearchModsCommand}"/>
+                </StackPanel>
             </Panel>
         </Grid>
 

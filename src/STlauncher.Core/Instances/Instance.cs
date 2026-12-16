@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 using STlauncher.Core.Loaders;
 
 namespace STlauncher.Core.Instances;
 
-public sealed class Instance
+public sealed class Instance : INotifyPropertyChanged
 {
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
@@ -84,6 +85,10 @@ public sealed class Instance
     /// <summary>Catalog item ids that this build installs before every launch.</summary>
     [JsonPropertyName("enabledCatalogItems")]
     public List<string> EnabledCatalogItems { get; set; } = new();
+
+    // A failed first installation must remain incomplete even if the next start is offline.
+    [JsonPropertyName("requiredCatalogItems")]
+    public List<string> RequiredCatalogItems { get; set; } = new();
 
     /// <summary>
     /// What was installed into this build and where it came from. The file on disk stays
@@ -185,7 +190,21 @@ public sealed class Instance
     /// it is what an imported build has instead of a list from the catalog.
     /// </summary>
     [JsonIgnore]
-    public int DetectedModCount { get; set; }
+    public int DetectedModCount
+    {
+        get => _detectedModCount;
+        set
+        {
+            if (_detectedModCount == value) return;
+            _detectedModCount = value;
+            // Background counts update labels without recreating the entire list.
+            PropertyChanged?.Invoke(this, new(nameof(DetectedModCount)));
+            PropertyChanged?.Invoke(this, new(nameof(ModCount)));
+        }
+    }
+
+    private int _detectedModCount;
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     [JsonPropertyName("createdAt")]
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

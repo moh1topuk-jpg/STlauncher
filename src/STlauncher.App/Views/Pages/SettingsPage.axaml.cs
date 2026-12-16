@@ -1,89 +1,93 @@
-using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
+using STlauncher.App.Controls;
 
 namespace STlauncher.App.Views.Pages;
 
 public partial class SettingsPage : UserControl
 {
+    private string _selected = nameof(GameSection);
+
     public SettingsPage()
     {
         InitializeComponent();
-
-        // The first group is where the page opens.
-        Loaded += (_, _) => MarkActiveGroup();
+        SizeChanged += (_, e) => IndexPanel.Classes.Set("compact", e.NewSize.Height < 540);
+        DevTab.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == IsVisibleProperty) ShowSettings();
+        };
+        ShowSettings();
     }
 
-    /// <summary>The index on the left scrolls to the group the button names in its Tag.</summary>
     private void OnIndexClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string name } || this.FindControl<Control>(name) is not { } section)
-        {
-            return;
-        }
-
-        // Pointing at the folded group unfolds it; scrolling to a one-line heading helps nobody.
-        if (name == "MoreSection" && DataContext is ViewModels.MainWindowViewModel viewModel)
-        {
-            viewModel.IsMoreSettingsOpen = true;
-        }
-
-        // After layout: a group that has just unfolded has its real height only then.
-        Dispatcher.UIThread.Post(() => ScrollToGroup(section), DispatcherPriority.Background);
+        if (sender is not Button { Tag: string name }) return;
+        _selected = name;
+        if (string.IsNullOrEmpty(SearchBox.Text)) ShowSettings();
+        else SearchBox.Clear();
     }
 
-    /// <summary>Puts the group's heading at the top of the view, as far as the page's length allows.</summary>
-    private void ScrollToGroup(Control section)
-    {
-        if (this.FindControl<ScrollViewer>("SettingsScroll") is not { Content: Control content } scroll ||
-            section.TranslatePoint(default, content) is not { } origin)
-        {
-            return;
-        }
+    private void OnSearchChanged(object? sender, TextChangedEventArgs e) => ShowSettings();
 
-        scroll.Offset = new Vector(0, Math.Max(0, origin.Y));
+    private void OnClearSearch(object? sender, RoutedEventArgs e)
+    {
+        SearchBox.Clear();
+        SearchBox.Focus();
     }
 
-    private void OnSettingsScrolled(object? sender, ScrollChangedEventArgs e) => MarkActiveGroup();
-
-    /// <summary>
-    /// The index marks the group the player is reading: the last one whose heading has
-    /// reached the top of the view, or the last group once the page is scrolled to its end.
-    /// </summary>
-    private void MarkActiveGroup()
+    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
     {
-        if (this.FindControl<ScrollViewer>("SettingsScroll") is not { Content: Control content } scroll ||
-            this.FindControl<Panel>("IndexPanel") is not { } index)
+        if (e.Key == Key.Escape && SearchBox.Text is { Length: > 0 })
         {
-            return;
+            SearchBox.Clear();
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+            e.Handled = true;
+        }
+    }
+
+    private void ShowSettings()
+    {
+        if (!DevTab.IsVisible && _selected == nameof(DevSection))
+            _selected = nameof(DiagnosticsSection);
+
+        // Restore the allowed sections before filtering. Search uses temporary visibility
+        // overrides and never changes the last section the player actually selected.
+        if (!string.IsNullOrWhiteSpace(SearchBox.Text))
+        {
+            foreach (var section in SearchRoot.Children)
+                section.IsVisible = section != DevSection || DevTab.IsVisible;
         }
 
-        var atEnd = scroll.Extent.Height > scroll.Viewport.Height &&
-                    scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 1;
-        Button? active = null;
-
-        foreach (var button in index.Children.OfType<Button>())
+        var matches = SettingsSearch.Filter(SearchRoot, SearchBox.Text);
+        var searching = matches >= 0;
+        if (!searching)
         {
-            if (button.Tag is not string name || this.FindControl<Control>(name) is not { IsEffectivelyVisible: true } section ||
-                section.TranslatePoint(default, content) is not { } origin)
-            {
-                continue;
-            }
-
-            // A third of the view: the group counts as reached a little before its heading touches the top.
-            if (active is null || atEnd || origin.Y <= scroll.Offset.Y + scroll.Viewport.Height / 3)
-            {
-                active = button;
-            }
+            foreach (var section in SearchRoot.Children)
+                section.IsVisible = section.Name == _selected;
         }
 
-        foreach (var button in index.Children.OfType<Button>())
-        {
-            button.Classes.Set("active", ReferenceEquals(button, active));
-        }
+        foreach (var button in IndexPanel.Children.OfType<Button>())
+            button.Classes.Set("active", !searching && button.Tag as string == _selected);
+
+        if (BackupsSection.IsVisible && DataContext is ViewModels.MainWindowViewModel owner)
+            owner.EnsureBackupsLoaded();
+
+        SearchEmpty.IsVisible = matches == 0;
+        ClearSearch.IsVisible = SearchBox.Text is { Length: > 0 };
+        SettingsScroll.ScrollToHome();
     }
 
     /// <summary>"As in the game" or the player's own size: the two boxes appear with the second.</summary>
@@ -92,42 +96,6 @@ public partial class SettingsPage : UserControl
         if (sender is Button { Tag: string mode } && DataContext is ViewModels.MainWindowViewModel viewModel)
         {
             viewModel.UseDefaultResolution = mode == "default";
-        }
-    }
-
-    /// <summary>One pass over the rows per keystroke: the page is a few dozen controls.</summary>
-    private void OnSearchChanged(object? sender, TextChangedEventArgs e) => ApplySearch();
-
-    private void OnSearchKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
-    {
-        if (e.Key == Avalonia.Input.Key.Escape && sender is TextBox { Text.Length: > 0 } box)
-        {
-            box.Text = string.Empty;
-            e.Handled = true;
-        }
-    }
-
-    private void ApplySearch()
-    {
-        if (this.FindControl<Control>("SearchRoot") is not { } root ||
-            this.FindControl<TextBox>("SearchBox") is not { } box)
-        {
-            return;
-        }
-
-        var matched = Controls.SettingsSearch.Filter(root, box.Text);
-
-        // Found rows stand alone in their panels: no hairline under what may be the only one.
-        root.Classes.Set("searching", matched >= 0);
-
-        if (this.FindControl<Control>("SearchEmpty") is { } empty)
-        {
-            empty.IsVisible = matched == 0;
-        }
-
-        if (matched > 0)
-        {
-            this.FindControl<ScrollViewer>("SettingsScroll")?.ScrollToHome();
         }
     }
 }

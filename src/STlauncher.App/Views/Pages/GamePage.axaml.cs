@@ -19,7 +19,13 @@ public partial class GamePage : UserControl
                 FitTitle();
             }
         };
-        SizeChanged += (_, _) => FitTitle();
+        SizeChanged += (_, e) =>
+        {
+            // Reserve the pose toolbar and nickname plate on short screens.
+            FigureSlot.MaxHeight = Math.Max(220, e.NewSize.Height - 195);
+            StageLights.MaxHeight = FigureSlot.MaxHeight + 40;
+            FitTitle();
+        };
     }
 
     /// <summary>The button beside the pose list: the figure moves on to its next clip.</summary>
@@ -43,6 +49,8 @@ public partial class GamePage : UserControl
             step++;
         }
 
+        HomeLayout.Classes.Set("narrow", Bounds.Width is > 0 and < 1000);
+        Landscape.Opacity = length > 21 || (Bounds.Width < 1000 && length > 15) ? 0.16 : 1;
         BuildTitle.Classes.Set("long", step == 1);
         BuildTitle.Classes.Set("longer", step >= 2);
     }

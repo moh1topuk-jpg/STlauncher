@@ -120,6 +120,7 @@ public sealed class SkinViewer : Control
 
     /// <summary>The display's own time at the last frame the figure was stepped on; null before the first.</summary>
     private TimeSpan? _lastFrameTime;
+    private double _frameRemainder;
     private readonly Random _random = new();
 
     private double _yaw = 0.55;
@@ -226,6 +227,7 @@ public sealed class SkinViewer : Control
 
             default:
                 _lastFrameTime = null;
+                _frameRemainder = 0;
                 RequestFrame();
                 break;
         }
@@ -271,20 +273,21 @@ public sealed class SkinViewer : Control
             return;
         }
 
-        // Under a ceiling a frame that came too soon is let go by: nothing is stepped or
-        // redrawn, the next one is asked for. The margin keeps 60 on a 144 Hz display from
-        // falling to 48 because a frame arrived a hair early.
-        if (FrameCap > 0 && _lastFrameTime is { } previous && (time - previous).TotalSeconds < 1.0 / FrameCap - 0.002)
+        // Keep the fractional frame on displays whose refresh rate isn't a multiple of the cap.
+        // Don't replay missed frames after a stall or a change of visibility.
+        var elapsed = _lastFrameTime is { } last ? (time - last).TotalSeconds : 0;
+        var interval = FrameCap > 0 ? 1.0 / FrameCap : 0;
+        if (_lastFrameTime.HasValue && elapsed >= 0 && elapsed + _frameRemainder < interval - 0.0005)
         {
             RequestFrame();
             return;
         }
 
-        // A long gap - the first frame, a window dragged, a stall - is capped so the figure does not leap.
-        var elapsed = _lastFrameTime is { } last ? Math.Clamp((time - last).TotalSeconds, 0, 0.25) : 0;
+        _frameRemainder = interval > 0 && elapsed >= 0 && elapsed < interval * 2
+            ? Math.Clamp(elapsed + _frameRemainder - interval, -0.0005, interval)
+            : 0;
         _lastFrameTime = time;
-
-        Step(elapsed);
+        Step(Math.Clamp(elapsed, 0, 0.067));
         RequestFrame();
     }
 
@@ -359,9 +362,13 @@ public sealed class SkinViewer : Control
     /// <summary>Goes straight to one of the figure's own poses, by the key of its name.</summary>
     public void PlayPose(string key)
     {
-        if (Clips.FirstOrDefault(clip => clip.Key == key) is { } clip)
+        var index = Array.FindIndex(Clips, clip => clip.Key == key);
+        if (index >= 0)
         {
-            StartClip(clip);
+            // "Next" continues after the selected move, even on the first manual choice.
+            _nextFeature = index;
+            _emoteIsNext = index != 0;
+            StartClip(Clips[index]);
             InvalidateVisual();
         }
     }
@@ -397,7 +404,8 @@ public sealed class SkinViewer : Control
         }
 
         _emoteIsNext = true;
-        return Clips[1 + _nextFeature++ % (Clips.Length - 1)];
+        _nextFeature = 1 + _nextFeature % (Clips.Length - 1);
+        return Clips[_nextFeature];
     }
 
     /// <summary>
@@ -478,7 +486,7 @@ public sealed class SkinViewer : Control
     {
         var now = _animSeconds;
 
-        _blendFrom = CurrentPose(now);
+        _blendFrom = BlendedPose(now);
         _blendStarted = now;
         _clip = clip;
         _clipStarted = now;
@@ -491,6 +499,27 @@ public sealed class SkinViewer : Control
         => PoseName = _clip.Key.Length == 0 ? _clip.Fallback : MainWindowViewModel.Localize(_clip.Key, _clip.Fallback);
 
     private Pose CurrentPose(double now)
+    {
+        var pose = BlendedPose(now);
+        if (pose.Grounding == 0)
+        {
+            return pose;
+        }
+
+        // Place the lowest sole on the stage *after* blending. Interpolating a seated
+        // height directly makes the feet go through the floor halfway into the pose.
+        var reach = Math.Max(LegReach(pose.RightLeg), LegReach(pose.LeftLeg));
+        return pose with { Lift = pose.Lift + (reach - 12) * pose.Grounding };
+    }
+
+    // Built-in legs rotate around X only. Each half is six units long, the foot four deep.
+    private static double LegReach(Joint leg)
+    {
+        var (sin, cos) = Math.SinCos(leg.Rx + leg.Bx);
+        return 6 * (Math.Cos(leg.Rx) + cos) + 2 * Math.Abs(sin);
+    }
+
+    private Pose BlendedPose(double now)
     {
         var pose = _clip.At(now - _clipStarted);
         var blend = (now - _blendStarted) / BlendSeconds;
@@ -543,8 +572,14 @@ public sealed class SkinViewer : Control
             return;
         }
 
-        var scale = Math.Min(Bounds.Width / 24, Bounds.Height / 40);
-        var centre = new Point(Bounds.Width / 2, Bounds.Height / 2);
+        // Only the animated home stage has a pedestal. Reserve room for outstretched
+        // hands and the cap at the apex of a jump without zooming between poses.
+        var scale = Animated
+            ? Math.Min(Bounds.Width / 34, Bounds.Height / 45)
+            : Math.Min(Bounds.Width / 24, Bounds.Height / 40);
+        var centre = new Point(Bounds.Width / 2, Animated
+            ? Bounds.Height - (ModelMidHeight + 4) * scale
+            : Bounds.Height / 2);
         var pose = Animated ? CurrentPose(_animSeconds) : Pose.Rest;
 
         (_sinYaw, _cosYaw) = Math.SinCos(_yaw);
@@ -582,6 +617,16 @@ public sealed class SkinViewer : Control
         var beanie = HeadDecoration == HeadDecoration.Beanie ? BeanieTexture.Get() : null;
         var count = Order(pumpkin is not null, pose);
 
+        // Looking down at the seated figure brings its toes closer to the lower edge.
+        // Reuse the projected bounds from depth sorting, keeping the scale unchanged.
+        if (Animated)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                centre = centre.WithY(Math.Min(centre.Y, Bounds.Height + _shadows[i].Top * scale));
+            }
+        }
+
         for (var n = 0; n < count; n++)
         {
             var piece = _pieces[_drawOrder[n]];
@@ -595,14 +640,21 @@ public sealed class SkinViewer : Control
                 continue;
             }
 
-            // Seen from below, the pompom is behind the hat and the head: painted before them,
-            // they cover it. Painted after, it showed through them.
-            var pompomUnder = beanie is not null && piece.Part.Kind == PartKind.Head &&
-                              !TryProject(FacesOf(BeanieBox)[BeanieTop], piece.Part, pose, scale, centre, out _, out _, out _);
-
-            if (pompomUnder)
+            var hat = piece.Part.Kind == PartKind.Head ? beanie : null;
+            var above = hat is not null && Rotate(PlaceNormal(new Vector3(0, 1, 0), piece.Part, pose)).Z >= 0;
+            var near = hat is not null && Rotate(PlaceNormal(new Vector3(-1, 0, 0), piece.Part, pose)).Z >= 0;
+            if (hat is not null)
             {
-                DrawBox(context, skin, beanie!, piece.Part, PompomBox, outer: false, pose, scale, centre);
+                if (!near)
+                {
+                    DrawHatLayers(context, skin, hat, piece.Part, Tassel, above, pose, scale, centre);
+                }
+                if (!above)
+                {
+                    DrawHatLayers(context, skin, hat, piece.Part, Crown, false, pose, scale, centre);
+                    // The underside goes behind the face, the rim in front of it.
+                    DrawBox(context, skin, hat, piece.Part, Underside, false, pose, scale, centre);
+                }
             }
 
             DrawBox(context, skin, texture, piece.Part, piece.Part.Base, outer: false, pose, scale, centre);
@@ -612,23 +664,32 @@ public sealed class SkinViewer : Control
                 DrawBox(context, skin, texture, piece.Part, overlay, outer: true, pose, scale, centre);
             }
 
-            // The hat goes on right after the head, over its outer layer; it is the head's
-            // own part, so it turns and leans with it through every pose and emote.
-            if (beanie is not null && piece.Part.Kind == PartKind.Head)
+            if (hat is not null)
             {
-                DrawBox(context, skin, beanie, piece.Part, BeanieBox, outer: false, pose, scale, centre);
-
-                if (!pompomUnder)
+                DrawBox(context, skin, hat, piece.Part, Brim, false, pose, scale, centre);
+                if (above)
                 {
-                    DrawBox(context, skin, beanie, piece.Part, PompomBox, outer: false, pose, scale, centre);
+                    DrawHatLayers(context, skin, hat, piece.Part, Crown, true, pose, scale, centre);
+                }
+                if (near)
+                {
+                    DrawHatLayers(context, skin, hat, piece.Part, Tassel, above, pose, scale, centre);
                 }
             }
         }
     }
 
-    // ===================== Which part goes first =====================
+    // The hat shares the head pivot. Reverse the layers when looking up at the brim.
+    private void DrawHatLayers(DrawingContext context, PlayerSkin skin, Bitmap hat, Part head, Box[] layers,
+        bool above, in Pose pose, double scale, Point centre)
+    {
+        for (var i = 0; i < layers.Length; i++)
+        {
+            var layer = layers[above ? i : layers.Length - 1 - i];
+            DrawBox(context, skin, hat, head, layer, false, pose, scale, centre);
+        }
+    }
 
-    /// <summary>More parts than a figure with every limb and the chest bent can have.</summary>
     private const int MaxPieces = 32;
 
     /// <summary>
@@ -1083,6 +1144,17 @@ public sealed class SkinViewer : Control
     /// </summary>
     private bool TryProject(Face face, Part part, in Pose pose, double scale, Point centre, out Matrix matrix, out Rect area, out double shade)
     {
+        // Ordinary faces are rigid, so reject their backs before projecting four corners.
+        // A joint filler is stretched along the hinge. Use its projected winding below.
+        var normal = Rotate(PlaceNormal(face.Normal, part, pose));
+        if (!part.FillsJoint && normal.Z <= 0)
+        {
+            matrix = default;
+            area = default;
+            shade = 0;
+            return false;
+        }
+
         Span<Point> s = stackalloc Point[4];
         var corners = face.Corners;
 
@@ -1137,7 +1209,6 @@ public sealed class SkinViewer : Control
             s[0].Y - ay * t.X - by * t.Y);
         area = t;
 
-        var normal = Rotate(PlaceNormal(face.Normal, part, pose));
         var lit = Math.Max(0, Dot(normal, Light));
         shade = (1 - lit) * 0.45;
         return true;
@@ -1193,7 +1264,7 @@ public sealed class SkinViewer : Control
     /// </summary>
     private readonly record struct Pose(
         Joint Head, Joint Body, Joint RightArm, Joint LeftArm, Joint RightLeg, Joint LeftLeg,
-        double Lift = 0, double Swing = 0, Joint Root = default)
+        double Lift = 0, double Swing = 0, Joint Root = default, double Grounding = 1)
     {
         public static readonly Pose Rest = new(default, default, default, default, default, default);
 
@@ -1216,7 +1287,8 @@ public sealed class SkinViewer : Control
             Joint.Lerp(a.LeftLeg, b.LeftLeg, t),
             a.Lift + (b.Lift - a.Lift) * t,
             a.Swing + (b.Swing - a.Swing) * t,
-            Joint.Lerp(a.Root, b.Root, t));
+            Joint.Lerp(a.Root, b.Root, t),
+            a.Grounding + (b.Grounding - a.Grounding) * t);
     }
 
     /// <summary>A named movement: the pose at each moment of it, and how long it is worth watching.</summary>
@@ -1228,75 +1300,74 @@ public sealed class SkinViewer : Control
         new("Pose_Idle", "Standing", 6, Idle),
         new("Pose_Wave", "Waving", 4.2, t =>
         {
-            var idle = Idle(t);
-            return idle with
+            var wave = Math.Sin(t * 7.6);
+            return Idle(t) with
             {
-                LeftArm = new Joint(Rz: 2.55 + Math.Sin(t * 9) * 0.28),
-                Head = new Joint(Ry: 0.22, Rz: 0.07)
+                LeftArm = new Joint(Rx: 0.16, Rz: 2.13 + wave * 0.09, Bz: 0.83 + wave * 0.28),
+                Head = new Joint(Rx: 0.04 * Math.Cos(t * 3.8), Ry: -0.18, Rz: 0.07)
             };
         }),
         new("Pose_Look", "Looking around", 4.5, t =>
-        {
-            var idle = Idle(t);
-            return idle with { Head = new Joint(Rx: Math.Sin(t * 0.9) * 0.12, Ry: Math.Sin(t * 1.5) * 0.75) };
-        }),
+            Idle(t) with { Head = new Joint(Rx: Math.Sin(t * 0.9) * 0.12, Ry: Math.Sin(t * 1.5) * 0.75) }),
         new("Pose_Walk", "Walking", 5, t =>
         {
-            var step = Math.Sin(t * 6.2);
+            var (step, swing) = Math.SinCos(t * Math.Tau);
+            // The heel lifts on the forward swing, the opposite leg carries the weight.
+            var right = swing > 0 ? swing * swing : 0;
+            var left = swing < 0 ? swing * swing : 0;
             return new Pose(
-                Head: new Joint(Rx: 0.03),
+                Head: new Joint(Rx: 0.035 * swing, Ry: -0.09 * step),
                 Body: default,
-                RightArm: new Joint(Rx: step * 0.75),
-                LeftArm: new Joint(Rx: -step * 0.75),
-                RightLeg: new Joint(Rx: -step * 0.7),
-                LeftLeg: new Joint(Rx: step * 0.7),
-                Lift: Math.Abs(Math.Cos(t * 6.2)) * 0.35);
+                RightArm: new Joint(Rx: step * 0.46, Rz: -0.08),
+                LeftArm: new Joint(Rx: -step * 0.46, Rz: 0.08),
+                RightLeg: new Joint(Rx: -step * 0.46 - right * 0.36, Bx: right * 1.04),
+                LeftLeg: new Joint(Rx: step * 0.46 - left * 0.36, Bx: left * 1.04));
         }),
         new("Pose_Sit", "Sitting", 6, t => new Pose(
             Head: new Joint(Rx: Math.Sin(t * 0.8) * 0.06, Ry: Math.Sin(t * 0.6) * 0.3),
             Body: default,
-            RightArm: new Joint(Rx: -0.55, Rz: -0.08),
-            LeftArm: new Joint(Rx: -0.55, Rz: 0.08),
-            RightLeg: new Joint(Rx: -1.45, Rz: -0.12),
-            LeftLeg: new Joint(Rx: -1.45, Rz: 0.12),
-            Lift: -10)),
+            RightArm: new Joint(Rx: -0.28, Rz: -0.12),
+            LeftArm: new Joint(Rx: -0.28, Rz: 0.12),
+            RightLeg: new Joint(Rx: -Math.PI / 2),
+            LeftLeg: new Joint(Rx: -Math.PI / 2))),
         new("Pose_Cheer", "Cheering", 3.6, t =>
         {
-            var shake = Math.Sin(t * 14) * 0.14;
+            // A short grounded pause separates each takeoff from the last landing.
+            var phase = t % 0.9 / 0.9;
+            var flight = Math.Clamp((phase - 0.22) / 0.64, 0, 1);
+            var jump = 4 * flight * (1 - flight);
+            var raise = 2.27 + 0.35 * jump;
             return new Pose(
-                Head: new Joint(Rx: -0.18),
+                Head: new Joint(Rx: -0.12 * jump),
                 Body: default,
-                RightArm: new Joint(Rz: -2.75 + shake),
-                LeftArm: new Joint(Rz: 2.75 - shake),
-                RightLeg: new Joint(Rx: 0.12),
-                LeftLeg: new Joint(Rx: -0.12),
-                Lift: Math.Abs(Math.Sin(t * 6.5)) * 2.4);
+                RightArm: new Joint(Rz: -raise),
+                LeftArm: new Joint(Rz: raise),
+                RightLeg: new Joint(Rx: 0.12 * jump),
+                LeftLeg: new Joint(Rx: -0.12 * jump),
+                Lift: jump * 2.1);
         }),
         new("Pose_Dance", "Dancing", 5.5, t =>
         {
             var beat = Math.Sin(t * 5.4);
-            var half = Math.Sin(t * 2.7);
+            var sway = Math.Sin(t * 2.7);
             return new Pose(
-                Head: new Joint(Ry: beat * 0.25, Rz: half * 0.12),
+                Head: new Joint(Ry: beat * 0.21, Rz: sway * 0.11),
                 Body: default,
-                RightArm: new Joint(Rx: -0.4 + beat * 0.5, Rz: -1.1 - half * 0.9),
-                LeftArm: new Joint(Rx: -0.4 - beat * 0.5, Rz: 1.1 - half * 0.9),
-                RightLeg: new Joint(Rx: Math.Max(0, beat) * -0.5),
-                LeftLeg: new Joint(Rx: Math.Max(0, -beat) * -0.5),
-                Lift: Math.Abs(beat) * 0.9,
-                Swing: half * 0.4);
+                RightArm: new Joint(Rx: -0.65 + beat * 0.35, Rz: -0.56 - sway * 0.36, Bx: -0.72),
+                LeftArm: new Joint(Rx: -0.65 - beat * 0.35, Rz: 0.56 - sway * 0.36, Bx: -0.72),
+                RightLeg: new Joint(Rx: Math.Max(0, beat) * -0.56),
+                LeftLeg: new Joint(Rx: Math.Max(0, -beat) * -0.56),
+                Swing: sway * 0.22);
         })
     };
 
-    /// <summary>Standing is not stillness: the arms hang a little out and sway, the head wanders, the chest rises.</summary>
     private static Pose Idle(double t) => new(
-        Head: new Joint(Rx: Math.Sin(t * 0.45) * 0.05, Ry: Math.Sin(t * 0.6) * 0.22),
+        Head: new Joint(Rx: Math.Sin(t * 0.65) * 0.045, Ry: Math.Sin(t * 0.6) * 0.20),
         Body: default,
         RightArm: new Joint(Rx: Math.Sin(t * 1.2) * 0.05, Rz: -0.06 - Math.Sin(t * 1.6) * 0.025),
         LeftArm: new Joint(Rx: -Math.Sin(t * 1.2) * 0.05, Rz: 0.06 + Math.Sin(t * 1.6) * 0.025),
         RightLeg: default,
-        LeftLeg: default,
-        Lift: Math.Sin(t * 1.6) * 0.12);
+        LeftLeg: default);
 
     // ===================== Emotes =====================
 
@@ -1340,7 +1411,7 @@ public sealed class SkinViewer : Control
                 Dx = -frame.Body.X * 16,
                 Dy = Rise(frame.Body.Y * 16),
                 Dz = -frame.Body.Z * 16
-            });
+            }, Grounding: 0);
     }
 
     /// <summary>How far above its spot the figure can go before it would leave the stage, in model pixels.</summary>
@@ -1528,7 +1599,19 @@ public sealed class SkinViewer : Control
             }
         }
 
-        public Box Rows(double? from, double? to) => this with { FromRow = from, ToRow = to };
+        // Only the hinge changes between frames. Reuse the three cuts of each limb.
+        private static readonly Dictionary<(Box, double?, double?), Box> Cuts = new();
+
+        public Box Rows(double? from, double? to)
+        {
+            var key = (this, from, to);
+            if (!Cuts.TryGetValue(key, out var cut))
+            {
+                Cuts[key] = cut = this with { FromRow = from, ToRow = to };
+            }
+
+            return cut;
+        }
     }
 
     /// <summary>
@@ -1704,19 +1787,23 @@ public sealed class SkinViewer : Control
     /// </summary>
     private static readonly Box PumpkinBox = new(-4, 25, -4, 8, 8, 8, 0, 0, Inflate: 1);
 
-    /// <summary>
-    /// The winter hat: the top three rows of the head, above the eyes, a little wider than the skin's own
-    /// outer layer so it sits over it, eyes left uncovered. Faces in <see cref="BeanieTexture"/>.
-    /// No bottom face: it is inside the head, and drawn after the head it covered the face
-    /// whenever the figure looked up (ToRow leaves it out).
-    /// </summary>
-    private static readonly Box BeanieBox = new(-4, 29, -4, 8, 3, 8, 0, 0, Inflate: 0.8, ToRow: 3);
+    // The brim overlaps the outer skin. Leave its underside open so it cannot cover the eyes.
+    // UV bands are laid out in BeanieTexture, bottom to top.
+    private static readonly Box Brim = new(-5, 30.5, -5, 10, 2, 10, 0, 0, ToRow: 2);
+    private static readonly Box Underside = Brim with { ToRow = null, FromRow = 2 };
+    private static readonly Box[] Crown =
+    {
+        new(-4.5, 32.5, -4.5, 9, 2, 9, 0, 12),
+        new(-4.5, 34.5, -3.5, 7, 1, 7, 0, 23),
+        new(-5, 35.5, -2.5, 5, 1, 5, 0, 31),
+        new(-6.5, 36.5, -1.5, 4, 1, 3, 0, 37)
+    };
 
-    /// <summary>Where the hat's top is among its faces (front, back, left, right, top): the side the pompom is on.</summary>
-    private const int BeanieTop = 4;
-
-    /// <summary>The pompom, on top of the hat; no bottom face either, for the same reason.</summary>
-    private static readonly Box PompomBox = new(-1, 32.8, -1, 2, 2, 2, 0, 12, ToRow: 2);
+    private static readonly Box[] Tassel =
+    {
+        new(-7.5, 31.5, -1.5, 3, 3, 3, 0, 45),
+        new(-6.5, 34.5, -1, 2, 2, 2, 0, 41)
+    };
 
     /// <summary>The four figures there are: classic or slim arms, modern or pre-1.8 texture. Each is built once.</summary>
     private static readonly Part[]?[] Models = new Part[]?[4];

@@ -149,7 +149,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
-          vpk pack -u STlauncher -v $version -p publish -e STlauncher.App.exe -o releases --releaseNotes release-notes.md
+          vpk pack -u STlauncher -v $version -p publish -e STlauncher.App.exe -o releases -i src/STlauncher.App/Assets/app.ico --releaseNotes release-notes.md
 
       # --repoUrl takes a full URL (there is no -r shorthand any more), and --publish
       # takes an explicit value. The old "-r owner/repo ... --publish" form failed here.

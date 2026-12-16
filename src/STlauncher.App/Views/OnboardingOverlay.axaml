@@ -99,7 +99,7 @@
                         </Border.Background>
                     </Border>
                     <Border Width="84" Height="84" CornerRadius="24" ClipToBounds="True">
-                        <Image Source="/Assets/server-logo.png" Stretch="UniformToFill"/>
+                        <Image Source="{Binding Owner.Artwork.Logo}" Stretch="UniformToFill"/>
                     </Border>
                 </Panel>
                 <StackPanel Spacing="10">

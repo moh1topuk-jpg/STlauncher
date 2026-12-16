@@ -18,6 +18,9 @@ public partial class SplashOverlay : UserControl
     public static readonly StyledProperty<bool> IsReadyProperty =
         AvaloniaProperty.Register<SplashOverlay, bool>(nameof(IsReady));
 
+    public static readonly StyledProperty<bool> IsServerPendingProperty =
+        AvaloniaProperty.Register<SplashOverlay, bool>(nameof(IsServerPending));
+
     private const double GatherMs = 550;
     private const double MinHoldMs = 850;
 
@@ -27,6 +30,7 @@ public partial class SplashOverlay : UserControl
     /// and the full hold kept a finished screen behind the splash for most of a second.
     /// </summary>
     private const double ReadyHoldMs = 250;
+    private const double PingGraceMs = 600;
     private const double MaxHoldMs = 8000;
     private const double FlashMs = 160;
     private const double ReleaseMs = 480;
@@ -45,6 +49,13 @@ public partial class SplashOverlay : UserControl
 
     /// <summary>Whether the launcher was already ready when the gather ended; null until it has.</summary>
     private bool? _readyAtGather;
+
+    internal static bool CanReveal(double holdElapsed, double minHold, bool ready, bool serverPending)
+    {
+        // Count from the normal reveal time so slow startup absorbs the ping grace period.
+        var waitingForPing = serverPending && holdElapsed < minHold + PingGraceMs;
+        return holdElapsed >= MaxHoldMs || (ready && holdElapsed >= minHold && !waitingForPing);
+    }
 
     private void NextFrame()
     {
@@ -77,6 +88,12 @@ public partial class SplashOverlay : UserControl
             NextFrame();
         };
         SizeChanged += (_, _) => Layout();
+    }
+
+    public bool IsServerPending
+    {
+        get => GetValue(IsServerPendingProperty);
+        set => SetValue(IsServerPendingProperty, value);
     }
 
     public bool IsReady
@@ -116,6 +133,7 @@ public partial class SplashOverlay : UserControl
     }
 
     /// <summary>Raised once, when the overlay has faded out.</summary>
+    internal event EventHandler? Releasing;
     public event EventHandler? Completed;
 
     private void Layout()
@@ -181,11 +199,12 @@ public partial class SplashOverlay : UserControl
         }
 
         var minHold = _readyAtGather == true ? ReadyHoldMs : MinHoldMs;
-        var canFlash = holdElapsed >= minHold && (IsReady || holdElapsed >= MaxHoldMs);
+        var canFlash = CanReveal(holdElapsed, minHold, IsReady, IsServerPending);
 
         if (_flashStart < 0 && canFlash)
         {
             _flashStart = t;
+            Releasing?.Invoke(this, EventArgs.Empty);
         }
 
         if (_flashStart >= 0)

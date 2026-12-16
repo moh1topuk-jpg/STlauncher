@@ -53,6 +53,22 @@ public sealed class ServerStatsSnapshot
     public bool IsFresh(TimeSpan maxAge, DateTimeOffset? now = null)
         => UpdatedAt is { } updated && (now ?? DateTimeOffset.Now) - updated <= maxAge;
 
+    public bool Matches(string address) => SameServer(Server?.Address, address);
+
+    internal static bool SameServer(string? host, string address)
+    {
+        static string Normalize(string value) => value.Trim().EndsWith(":25565", StringComparison.Ordinal)
+            ? value.Trim()[..^6] : value.Trim();
+        return !string.IsNullOrWhiteSpace(host) && !string.IsNullOrWhiteSpace(address) &&
+            string.Equals(Normalize(host), Normalize(address), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public bool HasFreshUsage(TimeSpan age, DateTimeOffset now)
+        => (Launcher?.UpdatedAt ?? UpdatedAt) is { } last && now - last <= age;
+
+    public ServerStatsSummary? SummaryFor(string address, TimeSpan age, DateTimeOffset now)
+        => Matches(address) && (Summary?.UpdatedAt ?? UpdatedAt) is { } last && now - last <= age ? Summary : null;
+
     public ServerStatsRange? Range(string name)
         => Ranges.TryGetValue(name, out var range) ? range : null;
 
@@ -75,6 +91,9 @@ public sealed class ServerStatsSnapshot
 /// <summary>Launcher usage the collector derives from anonymous pings. All optional.</summary>
 public sealed class ServerStatsLauncher
 {
+    [JsonPropertyName("updatedAt")]
+    public DateTimeOffset? UpdatedAt { get; set; }
+
     /// <summary>Distinct installations that started the launcher in the last 24 hours.</summary>
     [JsonPropertyName("usersToday")]
     public int? UsersToday { get; set; }
@@ -133,6 +152,9 @@ public sealed class ServerStatsServer
 /// </summary>
 public sealed class ServerStatsSummary
 {
+    [JsonPropertyName("updatedAt")]
+    public DateTimeOffset? UpdatedAt { get; set; }
+
     /// <summary>Average online over the last 7 days, prime hours only.</summary>
     [JsonPropertyName("averageWeek")]
     public double? AverageWeek { get; set; }

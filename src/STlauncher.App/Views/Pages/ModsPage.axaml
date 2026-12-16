@@ -15,15 +15,15 @@
     <Panel>
         <Border IsHitTestVisible="False" Background="{DynamicResource HomeGlowBrush}"/>
 
-        <Grid RowDefinitions="Auto,*" RowSpacing="16" Margin="40,22,40,20" MaxWidth="1240">
+        <Grid RowDefinitions="Auto,*" RowSpacing="16" Margin="28,8,28,14" MaxWidth="1240">
 
             <!-- Heading, and where the finds go. -->
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <StackPanel Spacing="4" VerticalAlignment="Bottom">
-                    <TextBlock Text="{DynamicResource Mods_PageTitle}" Classes="page-title large"/>
+                    <TextBlock Text="{DynamicResource Mods_PageTitle}" Classes="page-title"/>
                     <TextBlock Text="{DynamicResource Mods_PageSubtitle}" Classes="muted" FontSize="13.5" TextWrapping="Wrap"/>
                 </StackPanel>
-                <Border Grid.Column="1" Classes="panel" Padding="14,8,8,8" VerticalAlignment="Bottom"
+                <Border Grid.Column="1" Padding="0,0,0,3" VerticalAlignment="Bottom"
                         IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock Text="{DynamicResource Mods_TargetBuild}" Classes="muted" FontWeight="Bold"

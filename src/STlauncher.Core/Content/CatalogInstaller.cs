@@ -50,6 +50,7 @@ public sealed record CatalogResolved(DownloadItem? Download, string? Version, st
 public sealed class CatalogInstaller
 {
     private readonly DownloadClient _downloader;
+    internal DownloadClient Downloader => _downloader;
     private readonly ModrinthClient _modrinth;
     private readonly ILogger<CatalogInstaller>? _logger;
 

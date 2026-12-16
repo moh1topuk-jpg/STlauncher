@@ -416,7 +416,8 @@ internal static class Program
 
         Console.WriteLine($"pinging {host}:{port} ...");
 
-        var status = await ServerPinger.PingAsync(host, port);
+        var status = await ServerPinger.PingAsync(host, port,
+            onFailure: failure => Console.WriteLine($"[server-status] {failure}"));
 
         if (status is null)
         {

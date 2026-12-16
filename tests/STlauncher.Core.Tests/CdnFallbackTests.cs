@@ -191,6 +191,22 @@ public sealed class CdnFallbackTests : IDisposable
     }
 
     [Fact]
+    public async Task Stalled_catalog_search_switches_to_the_mirror_before_the_download_timeout()
+    {
+        var web = new Web(async (request, token) =>
+        {
+            if (request.RequestUri!.Host == "api.modrinth.com")
+                await Task.Delay(Timeout.Infinite, token);
+            return Ok("catalog");
+        });
+        var (_, client) = Build(web);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(7));
+        const string query = "v2/search?query=example&offset=20";
+        Assert.Equal("catalog", await client.GetStringAsync("https://api.modrinth.com/" + query, deadline.Token));
+        Assert.Equal(Mirror + "mrapi/" + query, web.Asked.Last());
+    }
+
+    [Fact]
     public async Task A_404_is_the_file_and_never_goes_the_second_way()
     {
         var web = new Web(_ => new HttpResponseMessage(HttpStatusCode.NotFound));

@@ -389,7 +389,7 @@ public class ServerModCatalogTests
 
         // The older bluemap is on the server under a hash Modrinth does not know, and its
         // id is not the project's slug: the plan cannot see it, the install still must.
-        var plan = await catalog.PlanAsync("MAP", "Blue Map 3D", "1.21.1", LoaderKind.Fabric, new ServerModCatalog(new ModrinthClient(new HttpClient(new Stub())), new ModManager(new DownloadClient(new HttpClient()))).PresenceAsync(server, Array.Empty<ServerModEntry>()).Result);
+        var plan = await catalog.PlanAsync("MAP", "Blue Map 3D", "1.21.1", LoaderKind.Fabric, await catalog.PresenceAsync(server, Array.Empty<ServerModEntry>()));
         var started = new List<string>();
         var result = await catalog.InstallAsync(plan, server, new SyncProgress(d => started.Add(d.FileName)));
 

@@ -15,6 +15,19 @@
          player on a lit stage. Whatever the launcher has to say about the build (a launch
          going, a crash, a check, an offer) stands in or right under the lead panel. -->
     <UserControl.Styles>
+        <!-- The original artwork already has a transparent left edge. -->
+        <Style Selector="Image#Landscape.winter">
+            <Setter Property="OpacityMask">
+                <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+                    <GradientStop Offset="0.07" Color="#00000000"/>
+                    <GradientStop Offset="0.20" Color="#28000000"/>
+                    <GradientStop Offset="0.35" Color="#90000000"/>
+                    <GradientStop Offset="0.49" Color="#EC000000"/>
+                    <GradientStop Offset="0.59" Color="Black"/>
+                </LinearGradientBrush>
+            </Setter>
+        </Style>
+
         <!-- The greeting: a heading, but a step below the build's name. -->
         <Style Selector="TextBlock.hello">
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
@@ -61,10 +74,24 @@
             <Setter Property="CornerRadius" Value="12"/>
         </Style>
 
+        <Style Selector="Button.hero">
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Padding" Value="36,0"/>
+        </Style>
+        <Style Selector="Grid.narrow Button.hero">
+            <Setter Property="Padding" Value="22,0"/>
+        </Style>
+        <Style Selector="Grid.narrow Button.beside">
+            <Setter Property="Padding" Value="10,0"/>
+        </Style>
+        <Style Selector="Grid.narrow TextBlock.hello">
+            <Setter Property="FontSize" Value="19"/>
+        </Style>
+
         <!-- The two buttons beside the big one: real buttons, a little lower than it. -->
         <Style Selector="Button.beside">
-            <Setter Property="Height" Value="46"/>
-            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Padding" Value="13,0"/>
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
@@ -128,13 +155,11 @@
         <!-- The room's light comes from the stage side. -->
         <Border IsHitTestVisible="False" Background="{DynamicResource HomeGlowBrush}"/>
 
-        <!-- Embers drifting behind everything; off in the settings for those who want it still. -->
-        <controls:EmberField IsActive="{Binding AnimatedBackground}" IsLight="{Binding IsThemeLight}" Season="{Binding ActiveSeason}"/>
 
-        <Grid MaxWidth="1320" Margin="28,4,10,0">
+        <Grid Name="HomeLayout" MaxWidth="1320" Margin="28,8,14,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2.15*"/>
-                <ColumnDefinition Width="*" MinWidth="312" MaxWidth="372"/>
+                <ColumnDefinition Width="*" MinWidth="282" MaxWidth="360"/>
             </Grid.ColumnDefinitions>
 
             <!-- ======== What to play ========
@@ -142,16 +167,16 @@
                  the builds panel reaches the bottom of the window; when a crash card or a
                  long notice takes the room, the same column simply scrolls. -->
             <ScrollViewer Grid.Column="0" Classes="home" HorizontalScrollBarVisibility="Disabled">
-                <Grid RowDefinitions="Auto,*" Margin="0,0,14,14">
+                <Grid RowDefinitions="Auto,*" Margin="0,0,14,10">
 
-                    <StackPanel Grid.Row="0" Spacing="14">
+                    <StackPanel Grid.Row="0" Spacing="12">
 
                         <!-- A greeting, and the hours. The name is never cut for the sake of the
                              hours: when the two do not fit on one line, the pill goes under. -->
                         <WrapPanel Margin="2,0,0,0">
                             <StackPanel Orientation="Horizontal" Spacing="7" Margin="0,0,14,0" VerticalAlignment="Center">
                                 <TextBlock Text="{DynamicResource Home_Hello}" Classes="hello"/>
-                                <TextBlock Text="{Binding DisplayUsername}" Classes="hello"
+                                <TextBlock Text="{Binding DisplayUsername}" Classes="hello" TextTrimming="CharacterEllipsis" MaxWidth="260"
                                            Foreground="{DynamicResource NickGradientBrush}"/>
                             </StackPanel>
                             <!-- On hover: all builds together, and where the hours of this one
@@ -207,34 +232,32 @@
                         </WrapPanel>
 
                         <!-- ===== The build to continue with: the lead panel ===== -->
-                        <Border Classes="panel tint" Padding="22,18,22,20">
-                            <StackPanel>
+                        <Border Classes="panel tint" Padding="0" ClipToBounds="True">
+                            <Panel>
+                                <Grid ColumnDefinitions="*,1.2*" MaxHeight="220" VerticalAlignment="Top"
+                                      Height="214"
+                                      IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <Image Name="Landscape" Grid.Column="1" Source="{Binding Artwork.Landscape^}"
+                                           Classes.winter="{Binding IsWinterLook}" Stretch="Fill"
+                                           RenderOptions.BitmapInterpolationMode="None" IsHitTestVisible="False"/>
+                                    <controls:WinterGarland Grid.Column="1" Name="WinterLights" Margin="32,0,0,0"
+                                                            Height="34" VerticalAlignment="Top"
+                                                            IsVisible="{Binding IsWinterLook}" MotionEnabled="{Binding AnimatedBackground}"
+                                                            AutomationProperties.Name="{DynamicResource Home_WinterLights}"/>
+                                </Grid>
+                                <StackPanel Margin="22,18,22,20">
 
-                                <StackPanel Spacing="14"
-                                            IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <StackPanel Spacing="12"
+                                                IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNotNull}}">
 
-                                    <!-- What this is, and whether the catalog keeps it in step. -->
-                                    <WrapPanel ItemSpacing="10" LineSpacing="6">
-                                        <controls:Caption Text="{DynamicResource Home_Continue}" VerticalAlignment="Center"/>
-                                        <Border Classes="chip" Padding="10,3">
+                                        <StackPanel Spacing="6" HorizontalAlignment="Stretch">
                                             <StackPanel Orientation="Horizontal" Spacing="7">
                                                 <Ellipse Classes="dot" VerticalAlignment="Center" IsVisible="{Binding !IsBuildSyncBusy}"/>
                                                 <Ellipse Classes="dot warn" VerticalAlignment="Center" IsVisible="{Binding IsBuildSyncBusy}"/>
-                                                <TextBlock Text="{Binding BuildStateLabel}"/>
+                                                <TextBlock Text="{Binding BuildStateLabel}" Classes="muted" VerticalAlignment="Center"/>
                                             </StackPanel>
-                                        </Border>
-                                    </WrapPanel>
-
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                                        <Border Classes="build-tile"
-                                                Background="{Binding SelectedInstance.Id, Converter={x:Static conv:TintBrushConverter.Instance}}">
-                                            <PathIcon Data="{StaticResource IconBuilds}"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
-                                            <TextBlock Name="BuildTitle" Text="{Binding SelectedInstance.Name}"
-                                                       Classes="page-title build-name"
+                                            <TextBlock Name="BuildTitle" Text="{Binding SelectedInstance.Name}" Classes="page-title build-name"
                                                        ToolTip.Tip="{Binding SelectedInstance.Name}"/>
-                                            <!-- The facts. -->
                                             <WrapPanel ItemSpacing="6" LineSpacing="6">
                                                 <Border Classes="chip" Padding="10,3">
                                                     <TextBlock Text="{Binding SelectedInstance.VersionId, TargetNullValue=—}"/>
@@ -245,218 +268,218 @@
                                                 <Border Classes="chip" Padding="10,3">
                                                     <TextBlock Text="{Binding BuildModCountLabel}"/>
                                                 </Border>
-                                                <TextBlock Text="{Binding LastPlayedLabel}" Classes="muted"
-                                                           VerticalAlignment="Center" Margin="4,0,0,0"/>
                                             </WrapPanel>
+                                            <TextBlock Text="{Binding LastPlayedLabel}" Classes="muted" FontSize="12.5"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LastPlayedLabel}"/>
                                         </StackPanel>
-                                    </Grid>
 
-                                    <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,2,0,0">
-                                        <Button Classes="primary hero" Command="{Binding PlayCommand}" IsEnabled="{Binding !IsBusy}">
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                                <PathIcon Data="{StaticResource IconPlay}"/>
-                                                <TextBlock Text="{DynamicResource Game_Play}" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
+                                        <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,2,0,0">
+                                            <Button Classes="primary hero" Command="{Binding PlayCommand}" IsEnabled="{Binding !IsBusy}">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <PathIcon Data="{StaticResource IconPlay}"/>
+                                                    <TextBlock Text="{DynamicResource Game_Play}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
 
-                                        <Button Classes="beside" ToolTip.Tip="{DynamicResource Game_PickBuild}">
-                                            <StackPanel Orientation="Horizontal" Spacing="9">
-                                                <TextBlock Text="{DynamicResource Home_OtherBuild}" VerticalAlignment="Center"/>
-                                                <PathIcon Data="{StaticResource IconChevronDown}" Width="12" Height="12"
-                                                          Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                            </StackPanel>
-                                            <Button.Flyout>
-                                                <controls:RevealFlyout Placement="BottomEdgeAlignedLeft">
-                                                    <StackPanel Spacing="10" Width="320">
-                                                        <controls:Caption Text="{DynamicResource Game_PickBuild}"/>
-                                                        <ListBox ItemsSource="{Binding Instances}"
-                                                                 SelectedItem="{Binding SelectedInstance}" MaxHeight="320">
-                                                            <ListBox.ItemTemplate>
-                                                                <DataTemplate x:DataType="inst:Instance">
-                                                                    <StackPanel Spacing="2">
-                                                                        <TextBlock Text="{Binding Name}" Classes="strong" TextTrimming="CharacterEllipsis"/>
-                                                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                            <TextBlock Classes="sub" Text="{Binding VersionId, TargetNullValue=—}"/>
-                                                                            <TextBlock Classes="sub" Text="·"/>
-                                                                            <TextBlock Classes="sub" Text="{Binding Loader}"/>
-                                                                            <TextBlock Classes="sub" Text="·"/>
-                                                                            <TextBlock Classes="sub"
-                                                                                       Text="{Binding ModCount, Converter={x:Static conv:ModCountConverter.Instance}}"/>
+                                            <Button Classes="beside" ToolTip.Tip="{DynamicResource Game_PickBuild}">
+                                                <StackPanel Orientation="Horizontal" Spacing="9">
+                                                    <TextBlock Text="{DynamicResource Home_OtherBuild}" VerticalAlignment="Center"/>
+                                                    <PathIcon Data="{StaticResource IconChevronDown}" Width="12" Height="12"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                </StackPanel>
+                                                <Button.Flyout>
+                                                    <controls:RevealFlyout Placement="BottomEdgeAlignedLeft">
+                                                        <StackPanel Spacing="10" Width="320">
+                                                            <controls:Caption Text="{DynamicResource Game_PickBuild}"/>
+                                                            <ListBox ItemsSource="{Binding Instances}"
+                                                                     SelectedItem="{Binding SelectedInstance}" MaxHeight="320">
+                                                                <ListBox.ItemTemplate>
+                                                                    <DataTemplate x:DataType="inst:Instance">
+                                                                        <StackPanel Spacing="2">
+                                                                            <TextBlock Text="{Binding Name}" Classes="strong" TextTrimming="CharacterEllipsis"/>
+                                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                                <TextBlock Classes="sub" Text="{Binding VersionId, TargetNullValue=—}"/>
+                                                                                <TextBlock Classes="sub" Text="·"/>
+                                                                                <TextBlock Classes="sub" Text="{Binding Loader}"/>
+                                                                                <TextBlock Classes="sub" Text="·"/>
+                                                                                <TextBlock Classes="sub"
+                                                                                           Text="{Binding ModCount, Converter={x:Static conv:ModCountConverter.Instance}}"/>
+                                                                            </StackPanel>
                                                                         </StackPanel>
+                                                                    </DataTemplate>
+                                                                </ListBox.ItemTemplate>
+                                                            </ListBox>
+                                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                                <Button Classes="small" HorizontalAlignment="Stretch"
+                                                                        Command="{Binding NewBuildFromHomeCommand}">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                        <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12"/>
+                                                                        <TextBlock Text="{DynamicResource Home_NewBuild}"/>
                                                                     </StackPanel>
-                                                                </DataTemplate>
-                                                            </ListBox.ItemTemplate>
-                                                        </ListBox>
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                            <Button Classes="small" HorizontalAlignment="Stretch"
-                                                                    Command="{Binding NewBuildFromHomeCommand}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                    <PathIcon Data="{StaticResource IconPlus}" Width="12" Height="12"/>
-                                                                    <TextBlock Text="{DynamicResource Home_NewBuild}"/>
-                                                                </StackPanel>
-                                                            </Button>
-                                                            <Button Grid.Column="1" Classes="small" HorizontalAlignment="Stretch"
-                                                                    Content="{DynamicResource Game_SetupBuild}"
-                                                                    Command="{Binding SelectSectionCommand}"
-                                                                    CommandParameter="Builds"/>
+                                                                </Button>
+                                                                <Button Grid.Column="1" Classes="small" HorizontalAlignment="Stretch"
+                                                                        Content="{DynamicResource Game_SetupBuild}"
+                                                                        Command="{Binding SelectSectionCommand}"
+                                                                        CommandParameter="Builds"/>
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </controls:RevealFlyout>
+                                                </Button.Flyout>
+                                            </Button>
+
+                                            <Button Classes="beside"
+                                                    ToolTip.Tip="{DynamicResource Home_BuildSettings}"
+                                                    Command="{Binding SelectSectionCommand}" CommandParameter="Builds">
+                                                <StackPanel Orientation="Horizontal" Spacing="9">
+                                                    <PathIcon Data="{StaticResource IconBuilds}" Width="15" Height="15"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                    <TextBlock Text="{DynamicResource Home_ModsAndSettings}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <!-- No build at all: the same panel, the one thing to do. -->
+                                    <StackPanel Spacing="12"
+                                                IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNull}}">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,4,0,0">
+                                            <Border Classes="build-tile" Background="{DynamicResource HeroGradientBrush}">
+                                                <PathIcon Data="{StaticResource IconBuilds}"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                                                <TextBlock Text="{DynamicResource Home_NoBuilds}" Classes="page-title build-name"/>
+                                                <TextBlock Text="{DynamicResource Home_NoBuildsHint}" Classes="muted" TextWrapping="Wrap"
+                                                           MaxWidth="460" HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,4,0,0">
+                                            <Button Classes="primary hero" Command="{Binding NewBuildFromHomeCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <PathIcon Data="{StaticResource IconPlus}"/>
+                                                    <TextBlock Text="{DynamicResource Home_NewBuild}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="beside"
+                                                    Content="{DynamicResource Home_OpenBuilds}"
+                                                    Command="{Binding SelectSectionCommand}" CommandParameter="Builds"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <!-- Launch progress: the steps, each marked as it goes, so minutes of
+                                         downloading on a first start read as work, not as a hang. It stays
+                                         while the game runs, saying so. -->
+                                    <Border Classes="under" IsVisible="{Binding ShowLaunchProgress}">
+                                        <StackPanel Spacing="9">
+                                            <TextBlock controls:Streamer.Text="{Binding Status}" TextWrapping="Wrap" Classes="strong"/>
+                                            <ProgressBar Value="{Binding Progress}" Minimum="0" Maximum="100" Height="5"
+                                                         HorizontalAlignment="Stretch" IsVisible="{Binding !IsGameRunning}"/>
+                                            <ItemsControl ItemsSource="{Binding LaunchStages}" IsVisible="{Binding LaunchStages.Count}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel ItemSpacing="18" LineSpacing="5"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:LaunchStageItem">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <Panel Width="14" Height="16" VerticalAlignment="Center">
+                                                                <Ellipse Classes="dot off" Width="5" Height="5" HorizontalAlignment="Center"
+                                                                         IsVisible="{Binding IsPending}"/>
+                                                                <Ellipse Classes="dot warn" HorizontalAlignment="Center"
+                                                                         IsVisible="{Binding IsActive}"/>
+                                                                <PathIcon Data="{StaticResource IconCheck}" Width="12" Height="12"
+                                                                          Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding IsDone}"/>
+                                                                <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12"
+                                                                          Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding IsFailed}"/>
+                                                            </Panel>
+                                                            <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"
+                                                                       Classes.muted="{Binding IsPending}"/>
+                                                            <TextBlock Text="{Binding Detail}" Classes="sub" FontSize="12"
+                                                                       VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Safe mode is offered on its own too: half the "it crashes" reports have no
+                                         issue the metadata can see. What it does to the player's mods stays in sight. -->
+                                    <Border Classes="under">
+                                        <Border.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="CanUseSafeMode"/>
+                                                <Binding Path="!HasHardBuildIssues"/>
+                                            </MultiBinding>
+                                        </Border.IsVisible>
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                            <Button Classes="small" VerticalAlignment="Center"
+                                                    Command="{Binding PlaySafeCommand}" IsEnabled="{Binding !IsBusy}"
+                                                    Content="{DynamicResource Game_PlaySafe}"/>
+                                            <TextBlock Grid.Column="1" Text="{DynamicResource Game_PlaySafeHint}" Classes="muted"
+                                                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- "May work incorrectly": the mods' own soft warnings, a quiet line
+                                         each. Never a question, never in the way of Play; each can be put
+                                         away for its mod until that file changes. -->
+                                    <Border Classes="under">
+                                        <!-- While something stops the game, that panel has the room; the
+                                             soft lines wait on the Builds page. -->
+                                        <Border.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="HasSoftBuildIssues"/>
+                                                <Binding Path="!HasHardBuildIssues"/>
+                                            </MultiBinding>
+                                        </Border.IsVisible>
+                                        <StackPanel Spacing="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{StaticResource IconWarning}" Classes="small gold" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding SoftBuildCheckSummary}" Classes="muted" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <ItemsControl ItemsSource="{Binding SoftBuildIssues}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Spacing="2"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:BuildIssueItem">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="24,0,0,0">
+                                                            <TextBlock Text="{Binding Title}" Classes="muted" FontSize="12.5" TextWrapping="Wrap"
+                                                                       VerticalAlignment="Center"/>
+                                                            <Button Grid.Column="1" Classes="link" FontSize="12" VerticalAlignment="Center"
+                                                                    Content="{Binding DismissLabel}"
+                                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DismissBuildWarningCommand}"
+                                                                    CommandParameter="{Binding}"/>
                                                         </Grid>
-                                                    </StackPanel>
-                                                </controls:RevealFlyout>
-                                            </Button.Flyout>
-                                        </Button>
-
-                                        <Button Classes="beside"
-                                                ToolTip.Tip="{DynamicResource Home_BuildSettings}"
-                                                Command="{Binding SelectSectionCommand}" CommandParameter="Builds">
-                                            <StackPanel Orientation="Horizontal" Spacing="9">
-                                                <PathIcon Data="{StaticResource IconBuilds}" Width="15" Height="15"
-                                                          Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                <TextBlock Text="{DynamicResource Home_ModsAndSettings}" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </WrapPanel>
-                                </StackPanel>
-
-                                <!-- No build at all: the same panel, the one thing to do. -->
-                                <StackPanel Spacing="12"
-                                            IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNull}}">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,4,0,0">
-                                        <Border Classes="build-tile" Background="{DynamicResource HeroGradientBrush}">
-                                            <PathIcon Data="{StaticResource IconBuilds}"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
-                                            <TextBlock Text="{DynamicResource Home_NoBuilds}" Classes="page-title build-name"/>
-                                            <TextBlock Text="{DynamicResource Home_NoBuildsHint}" Classes="muted" TextWrapping="Wrap"
-                                                       MaxWidth="460" HorizontalAlignment="Left"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                         </StackPanel>
-                                    </Grid>
-                                    <WrapPanel ItemSpacing="10" LineSpacing="10" Margin="0,4,0,0">
-                                        <Button Classes="primary hero" Command="{Binding NewBuildFromHomeCommand}">
-                                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                                <PathIcon Data="{StaticResource IconPlus}"/>
-                                                <TextBlock Text="{DynamicResource Home_NewBuild}" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <Button Classes="beside"
-                                                Content="{DynamicResource Home_OpenBuilds}"
-                                                Command="{Binding SelectSectionCommand}" CommandParameter="Builds"/>
-                                    </WrapPanel>
+                                    </Border>
+
+                                    <!-- Updates for the player's own mods: one line, at most as often as
+                                         the setting says. The mods page has the rest. -->
+                                    <Border Classes="under" IsVisible="{Binding HasModUpdateNotice}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                            <PathIcon Data="{StaticResource IconArrowUp}" Classes="small gold" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding ModUpdateNoticeText}" Classes="muted"
+                                                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                            <Button Grid.Column="2" Classes="small" VerticalAlignment="Center"
+                                                    Content="{DynamicResource Mods_UpdateNoticeOpen}"
+                                                    Command="{Binding OpenModUpdatesCommand}"/>
+                                            <Button Grid.Column="3" Classes="plain" VerticalAlignment="Center"
+                                                    AutomationProperties.Name="{DynamicResource WhatsNew_Close}" ToolTip.Tip="{DynamicResource WhatsNew_Close}"
+                                                    Command="{Binding DismissModUpdateNoticeCommand}">
+                                                <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
                                 </StackPanel>
-
-                                <!-- Launch progress: the steps, each marked as it goes, so minutes of
-                                     downloading on a first start read as work, not as a hang. It stays
-                                     while the game runs, saying so. -->
-                                <Border Classes="under" IsVisible="{Binding ShowLaunchProgress}">
-                                    <StackPanel Spacing="9">
-                                        <TextBlock controls:Streamer.Text="{Binding Status}" TextWrapping="Wrap" Classes="strong"/>
-                                        <ProgressBar Value="{Binding Progress}" Minimum="0" Maximum="100" Height="5"
-                                                     HorizontalAlignment="Stretch" IsVisible="{Binding !IsGameRunning}"/>
-                                        <ItemsControl ItemsSource="{Binding LaunchStages}" IsVisible="{Binding LaunchStages.Count}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <WrapPanel ItemSpacing="18" LineSpacing="5"/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:LaunchStageItem">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <Panel Width="14" Height="16" VerticalAlignment="Center">
-                                                            <Ellipse Classes="dot off" Width="5" Height="5" HorizontalAlignment="Center"
-                                                                     IsVisible="{Binding IsPending}"/>
-                                                            <Ellipse Classes="dot warn" HorizontalAlignment="Center"
-                                                                     IsVisible="{Binding IsActive}"/>
-                                                            <PathIcon Data="{StaticResource IconCheck}" Width="12" Height="12"
-                                                                      Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding IsDone}"/>
-                                                            <PathIcon Data="{StaticResource IconClose}" Width="12" Height="12"
-                                                                      Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding IsFailed}"/>
-                                                        </Panel>
-                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"
-                                                                   Classes.muted="{Binding IsPending}"/>
-                                                        <TextBlock Text="{Binding Detail}" Classes="sub" FontSize="12"
-                                                                   VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- Safe mode is offered on its own too: half the "it crashes" reports have no
-                                     issue the metadata can see. What it does to the player's mods stays in sight. -->
-                                <Border Classes="under">
-                                    <Border.IsVisible>
-                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                            <Binding Path="CanUseSafeMode"/>
-                                            <Binding Path="!HasHardBuildIssues"/>
-                                        </MultiBinding>
-                                    </Border.IsVisible>
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                                        <Button Classes="small" VerticalAlignment="Center"
-                                                Command="{Binding PlaySafeCommand}" IsEnabled="{Binding !IsBusy}"
-                                                Content="{DynamicResource Game_PlaySafe}"/>
-                                        <TextBlock Grid.Column="1" Text="{DynamicResource Game_PlaySafeHint}" Classes="muted"
-                                                   VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                    </Grid>
-                                </Border>
-
-                                <!-- "May work incorrectly": the mods' own soft warnings, a quiet line
-                                     each. Never a question, never in the way of Play; each can be put
-                                     away for its mod until that file changes. -->
-                                <Border Classes="under">
-                                    <!-- While something stops the game, that panel has the room; the
-                                         soft lines wait on the Builds page. -->
-                                    <Border.IsVisible>
-                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                            <Binding Path="HasSoftBuildIssues"/>
-                                            <Binding Path="!HasHardBuildIssues"/>
-                                        </MultiBinding>
-                                    </Border.IsVisible>
-                                    <StackPanel Spacing="6">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <PathIcon Data="{StaticResource IconWarning}" Classes="small gold" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding SoftBuildCheckSummary}" Classes="muted" FontWeight="SemiBold"
-                                                       VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                        <ItemsControl ItemsSource="{Binding SoftBuildIssues}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <StackPanel Spacing="2"/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:BuildIssueItem">
-                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="24,0,0,0">
-                                                        <TextBlock Text="{Binding Title}" Classes="muted" FontSize="12.5" TextWrapping="Wrap"
-                                                                   VerticalAlignment="Center"/>
-                                                        <Button Grid.Column="1" Classes="link" FontSize="12" VerticalAlignment="Center"
-                                                                Content="{Binding DismissLabel}"
-                                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).DismissBuildWarningCommand}"
-                                                                CommandParameter="{Binding}"/>
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- Updates for the player's own mods: one line, at most as often as
-                                     the setting says. The mods page has the rest. -->
-                                <Border Classes="under" IsVisible="{Binding HasModUpdateNotice}">
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-                                        <PathIcon Data="{StaticResource IconArrowUp}" Classes="small gold" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding ModUpdateNoticeText}" Classes="muted"
-                                                   VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                        <Button Grid.Column="2" Classes="small" VerticalAlignment="Center"
-                                                Content="{DynamicResource Mods_UpdateNoticeOpen}"
-                                                Command="{Binding OpenModUpdatesCommand}"/>
-                                        <Button Grid.Column="3" Classes="plain" VerticalAlignment="Center"
-                                                ToolTip.Tip="{DynamicResource WhatsNew_Close}"
-                                                Command="{Binding DismissModUpdateNoticeCommand}">
-                                            <PathIcon Data="{StaticResource IconClose}" Width="10" Height="10"/>
-                                        </Button>
-                                    </Grid>
-                                </Border>
-                            </StackPanel>
+                            </Panel>
                         </Border>
 
                         <!-- The last run crashed: the cause, what to do about it, and every way
@@ -704,7 +727,7 @@
                                 </StackPanel>
                                 <Button Grid.Column="2" Classes="icon" VerticalAlignment="Top"
                                         Command="{Binding DismissBuildChangeNoticeCommand}"
-                                        ToolTip.Tip="{DynamicResource WhatsNew_Close}">
+                                        AutomationProperties.Name="{DynamicResource WhatsNew_Close}" ToolTip.Tip="{DynamicResource WhatsNew_Close}">
                                     <PathIcon Data="{StaticResource IconClose}"/>
                                 </Button>
                             </Grid>
@@ -717,19 +740,39 @@
                             <Border Classes="panel" Padding="14">
                                 <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
                                     <Border Classes="icon-tile way" Background="{DynamicResource IconGoldBrush}">
-                                        <Image Source="/Assets/server-logo.png" Stretch="UniformToFill"/>
+                                        <Image Source="{Binding ServerBadge}" Stretch="UniformToFill"/>
                                     </Border>
+                                    <Canvas Width="42" Height="42" IsHitTestVisible="False" Name="ServerFrost" IsVisible="{Binding IsWinterLook}">
+                                        <Path Fill="#B9D5EF" Stroke="#8DA9CB" StrokeThickness="0.7"
+                                              Data="M 0,7 Q 2,0 8,0 Q 15,-6 22,-2 Q 32,-5 38,2 Q 44,3 42,10 Q 39,14 37,8 Q 34,5 33,11 Q 30,15 28,9 Q 25,5 15,7 Q 9,6 6,10 Q 0,13 0,7 Z"/>
+                                        <Path Fill="#FAFDFF" Data="M 0,7 Q 2,0 8,0 Q 15,-6 22,-2 Q 32,-5 38,2 Q 42,3 42,8 Q 39,5 36,6 Q 32,4 31,8 Q 30,10 27,6 Q 20,3 15,5 Q 8,4 5,8 Q 2,10 0,7 Z"/>
+                                        <Path Fill="#22946A" Data="M 30,2 Q 27,-5 19,-6 Q 21,1 30,2 M 30,2 Q 32,-7 42,-7 Q 40,-1 30,2"/>
+                                        <Path Stroke="#EA3052" StrokeThickness="4.5" StrokeLineCap="Round" Data="M 29,0 v1 M 32,3 v1 M 34,-1 v1"/>
+                                    </Canvas>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding PlayOnServerLabel}" Classes="h3" TextTrimming="CharacterEllipsis"/>
-                                        <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding ServerTileLine}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                            <TextBlock Text="{Binding ServerName}" Classes="h3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            <Button Grid.Column="1" Classes="plain" Width="24" Height="22" Padding="3"
+                                                    Command="{Binding RefreshServerStatusCommand}" IsEnabled="{Binding !IsServerStatusBusy}"
+                                                    ToolTip.Tip="{DynamicResource Server_Refresh}" AutomationProperties.Name="{DynamicResource Server_Refresh}">
+                                                <PathIcon Data="{StaticResource IconRefresh}" Width="14" Height="14"/>
+                                            </Button>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" ToolTip.Tip="{Binding ServerTileLine}">
                                             <Ellipse Classes="dot" IsVisible="{Binding IsServerOnline}"/>
-                                            <Ellipse Classes="dot off" IsVisible="{Binding !IsServerOnline}"/>
-                                            <TextBlock Text="{Binding ServerTileLine}" Classes="muted" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
+                                            <Ellipse Classes="dot warn" IsVisible="{Binding IsServerPending}"/>
+                                            <Ellipse Classes="dot warn" IsVisible="{Binding HasRecentCount}"/>
+                                            <Ellipse Classes="dot off" IsVisible="{Binding IsServerOffline}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding ServerTileLine}" Classes="muted" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        </Grid>
                                     </StackPanel>
-                                    <Button Grid.Row="1" Grid.ColumnSpan="2" Classes="accent-soft" HorizontalAlignment="Left" MinWidth="112"
-                                            Content="{DynamicResource Home_ServerEnter}"
-                                            Command="{Binding PlayOnServerCommand}" IsEnabled="{Binding !IsBusy}"/>
+                                    <Button Grid.Row="1" Grid.ColumnSpan="2" Classes="accent-soft" HorizontalAlignment="Stretch"
+                                            ToolTip.Tip="{Binding ServerJoinHint}" Command="{Binding PlayOnServerCommand}" IsEnabled="{Binding !IsBusy}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{StaticResource IconPlay}" Width="12" Height="12"/>
+                                            <TextBlock Text="{DynamicResource Home_ServerEnter}"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
                             </Border>
 
@@ -739,6 +782,12 @@
                                     <Border Classes="icon-tile way" Background="{DynamicResource IconBlueBrush}">
                                         <PathIcon Data="{StaticResource IconUsers}" Width="21" Height="21"/>
                                     </Border>
+                                    <Canvas Width="42" Height="42" IsHitTestVisible="False" Name="FriendsFrost" IsVisible="{Binding IsWinterLook}">
+                                        <Path Fill="#B9D5EF" Stroke="#8DA9CB" StrokeThickness="0.7"
+                                              Data="M 0,7 Q 2,0 8,0 Q 15,-6 22,-2 Q 32,-5 38,2 Q 44,3 42,10 Q 39,14 37,8 Q 34,5 33,11 Q 30,15 28,9 Q 25,5 15,7 Q 9,6 6,10 Q 0,13 0,7 Z"/>
+                                        <Path Fill="#FAFDFF" Data="M 0,7 Q 2,0 8,0 Q 15,-6 22,-2 Q 32,-5 38,2 Q 42,3 42,8 Q 39,5 36,6 Q 32,4 31,8 Q 30,10 27,6 Q 20,3 15,5 Q 8,4 5,8 Q 2,10 0,7 Z"/>
+                                        <Path Fill="#FFCE65" Data="M 11,-9 L 13,-4 L 19,-3 L 14,1 L 15,6 L 11,3 L 6,6 L 7,1 L 3,-3 L 9,-4 Z"/>
+                                    </Canvas>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Text="{DynamicResource Home_Friends}" Classes="h3" TextTrimming="CharacterEllipsis"/>
                                         <!-- The player's own server when it is up; otherwise what the page is for. -->
@@ -752,13 +801,18 @@
                                             <TextBlock Text="{Binding HostStateLabel}" Classes="muted" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </StackPanel>
-                                    <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" ItemSpacing="8" LineSpacing="6">
-                                        <Button Content="{DynamicResource Home_FriendsOpen}" MinWidth="96"
+                                    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Button Content="{DynamicResource Home_FriendsOpen}" HorizontalAlignment="Stretch"
                                                 Command="{Binding SelectSectionCommand}" CommandParameter="Host"/>
-                                        <Button Content="{DynamicResource Home_PasteCode}"
-                                                ToolTip.Tip="{DynamicResource Home_FriendBuildHint}"
-                                                Command="{Binding AddBuildFromCodeCommand}" IsEnabled="{Binding !IsBusy}"/>
-                                    </WrapPanel>
+                                        <Button Grid.Column="1" ToolTip.Tip="{DynamicResource Home_FriendBuildHint}"
+                                                AutomationProperties.Name="{DynamicResource Home_PasteCode}"
+                                                Command="{Binding AddBuildFromCodeCommand}" IsEnabled="{Binding !IsBusy}">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <PathIcon Data="{StaticResource IconCopy}" Width="14" Height="14"/>
+                                                <TextBlock Text="{DynamicResource Home_PasteCode}"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
                                 </Grid>
                             </Border>
                         </Grid>
@@ -825,7 +879,7 @@
                                 </Button>
                                 <Button Grid.Column="3" Classes="icon" VerticalAlignment="Center"
                                         Command="{Binding DismissWhatsNewCommand}"
-                                        ToolTip.Tip="{DynamicResource WhatsNew_Close}">
+                                        AutomationProperties.Name="{DynamicResource WhatsNew_Close}" ToolTip.Tip="{DynamicResource WhatsNew_Close}">
                                     <PathIcon Data="{StaticResource IconClose}"/>
                                 </Button>
                             </Grid>
@@ -835,16 +889,30 @@
                     <!-- ===== The player's other builds =====
                          Its own panel, down to the bottom of the window. A click on a build
                          makes it the one above; its "Play" starts it straight away. -->
-                    <Border Grid.Row="1" Classes="panel flush" Margin="0,14,0,0" VerticalAlignment="Stretch">
+                    <Border Grid.Row="1" Classes="panel flush" Margin="0,12,0,0" VerticalAlignment="Top"
+                            IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <DockPanel>
-                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,8,6,6">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="12,8,6,6">
                                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource Home_YourBuilds}" Classes="h3" VerticalAlignment="Center"/>
                                     <Button Classes="link" VerticalAlignment="Center" FontSize="12.5"
                                             Content="{DynamicResource Home_AllBuilds}"
                                             Command="{Binding SelectSectionCommand}" CommandParameter="Builds"/>
                                 </StackPanel>
-                                <Button Grid.Column="1" Classes="small" Command="{Binding NewBuildFromHomeCommand}">
+                                <Viewbox Name="WinterGifts" Grid.Column="1" HorizontalAlignment="Right" MaxHeight="28"
+                                         Margin="0,0,12,0" IsVisible="{Binding IsWinterLook}" IsHitTestVisible="False">
+                                    <Canvas Width="64" Height="30">
+                                        <Path Fill="#168879" Data="M 32,10 h23 v18 h-23 Z"/>
+                                        <Path Fill="#36CAB0" Data="M 30,8 h27 v6 h-27 Z"/>
+                                        <Path Fill="#FFF1B2" Data="M 41,8 h5 v20 h-5 Z"/>
+                                        <Path Stroke="#FFCB62" StrokeThickness="2" Data="M 44,8 Q 30,7 35,2 Q 39,0 44,8 Q 48,-1 52,2 Q 56,7 44,8"/>
+                                        <Path Fill="#BE284A" Data="M 14,17 h24 v12 h-24 Z"/>
+                                        <Path Fill="#FA475B" Data="M 12,14 h28 v5 h-28 Z"/>
+                                        <Path Fill="#FFCC60" Data="M 24,14 h4 v15 h-4 Z M 26,14 Q 15,5 18,13 Z M 26,14 Q 37,5 34,13 Z"/>
+                                        <Path Fill="#FFCE66" Data="M 8,3 L 9,7 L 13,8 L 9,9 L 8,13 L 7,9 L 3,8 L 7,7 Z M 61,17 l1,3 2,1 -2,1 -1,3 -1,-3 -2,-1 2,-1 Z"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <Button Grid.Column="2" Classes="small" Command="{Binding NewBuildFromHomeCommand}">
                                     <StackPanel Orientation="Horizontal" Spacing="7">
                                         <PathIcon Data="{StaticResource IconPlus}" Width="11" Height="11"/>
                                         <TextBlock Text="{DynamicResource Home_NewBuild}"/>
@@ -896,21 +964,15 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <!-- Nothing but the build above, or nothing at all yet. -->
-                                <Panel Margin="0,14,0,20" IsVisible="{Binding !HomeBuilds.Count}">
-                                    <StackPanel Classes="empty"
-                                                IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                        <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconBuilds}"/></Border>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="10,14,10,18" IsVisible="{Binding !HomeBuilds.Count}">
+                                    <Border Classes="icon-tile" Background="{DynamicResource IconBlueBrush}">
+                                        <PathIcon Data="{StaticResource IconBuilds}" Width="18" Height="18"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                         <TextBlock Classes="strong" Text="{DynamicResource Home_NoOtherBuilds}"/>
-                                        <TextBlock Classes="sub" Text="{DynamicResource Home_NoOtherBuildsHint}"/>
+                                        <TextBlock Classes="sub" Text="{DynamicResource Home_NoOtherBuildsHint}" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <StackPanel Classes="empty"
-                                                IsVisible="{Binding SelectedInstance, Converter={x:Static ObjectConverters.IsNull}}">
-                                        <Border Classes="empty-icon"><PathIcon Data="{StaticResource IconBuilds}"/></Border>
-                                        <TextBlock Classes="strong" Text="{DynamicResource Home_BuildsHere}"/>
-                                        <TextBlock Classes="sub" Text="{DynamicResource Home_BuildsHereHint}"/>
-                                    </StackPanel>
-                                </Panel>
+                                </Grid>
                             </Panel>
                         </DockPanel>
                     </Border>
@@ -919,22 +981,24 @@
 
             <!-- ======== The player, on a lit stage ======== -->
             <ScrollViewer Grid.Column="1" Classes="home" HorizontalScrollBarVisibility="Disabled">
-                <Border Classes="panel" Padding="0" Margin="0,0,14,14">
+                <Border Classes="panel" Padding="0" Margin="0,0,14,10">
                     <Grid RowDefinitions="Auto,*,Auto">
 
                         <!-- The light the figure stands in: a cone from above and a crimson glow.
                              Plain fills inside the panel's own corners: no clip, no mask. -->
-                        <Path Grid.RowSpan="2" IsHitTestVisible="False" Fill="{DynamicResource StageConeBrush}" Stretch="Fill"
-                              Margin="26,1,26,40" MaxWidth="300" IsVisible="{Binding IsPlainStage}"
-                              Data="M 114,0 L 186,0 L 300,440 L 0,440 Z"/>
-                        <!-- Halloween: the same light, warm orange instead of the accent. -->
-                        <Path Grid.RowSpan="2" IsHitTestVisible="False" Fill="{DynamicResource HalloweenConeBrush}" Stretch="Fill"
-                              Margin="26,1,26,40" MaxWidth="300" IsVisible="{Binding IsHalloweenLook}"
-                              Data="M 114,0 L 186,0 L 300,440 L 0,440 Z"/>
-                        <!-- Winter: a cold blue light. -->
-                        <Path Grid.RowSpan="2" IsHitTestVisible="False" Fill="{DynamicResource WinterConeBrush}" Stretch="Fill"
-                              Margin="26,1,26,40" MaxWidth="300" IsVisible="{Binding IsWinterLook}"
-                              Data="M 114,0 L 186,0 L 300,440 L 0,440 Z"/>
+                        <Panel Name="StageLights" Grid.RowSpan="2" IsHitTestVisible="False">
+                            <Path Fill="{DynamicResource StageConeBrush}" Stretch="Fill"
+                                  Margin="26,1,26,40" MaxWidth="300" IsVisible="{Binding IsPlainStage}"
+                                  Data="M 114,0 L 186,0 L 300,440 L 0,440 Z"/>
+                            <!-- Halloween: the same light, warm orange instead of the accent. -->
+                            <Path Fill="{DynamicResource HalloweenConeBrush}" Stretch="Fill"
+                                  Margin="26,1,26,40" MaxWidth="300" IsVisible="{Binding IsHalloweenLook}"
+                                  Data="M 114,0 L 186,0 L 300,440 L 0,440 Z"/>
+                            <!-- Winter: a cold blue light. -->
+                            <Path Fill="{DynamicResource WinterConeBrush}" Stretch="Fill"
+                                  Margin="26,1,26,40" MaxWidth="300" IsVisible="{Binding IsWinterLook}"
+                                  Data="M 114,0 L 186,0 L 300,440 L 0,440 Z"/>
+                        </Panel>
 
                         <!-- What the figure is doing: the list of what it can do - its own poses,
                              and the emotes found in the build - and the button for the next one.
@@ -1002,14 +1066,43 @@
                             </Button>
                         </Grid>
 
-                        <!-- The stage takes the height the window leaves it, up to the figure's
-                             full size; what is left over goes above it, so the feet stay on the
-                             pedestal just over the name plate. -->
-                        <Grid Grid.Row="1">
+                        <!-- Keep the figure and pedestal together, centred on tall windows. -->
+                        <Grid Grid.Row="1" Name="FigureSlot" ClipToBounds="True">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="1000*" MaxHeight="450"/>
+                                <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
+                            <controls:EmberField Grid.RowSpan="3" Count="24" IsVisible="{Binding !IsWinterLook}"
+                                                 IsActive="{Binding AnimatedBackground}" IsLight="{Binding IsThemeLight}"
+                                                 Season="{Binding ActiveSeason}"/>
+                            <controls:EmberField Grid.RowSpan="3" Bats="True" IsLight="{Binding IsThemeLight}" Season="{Binding ActiveSeason}">
+                                <controls:EmberField.IsActive>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="AnimatedBackground"/>
+                                        <Binding Path="IsHalloweenLook"/>
+                                    </MultiBinding>
+                                </controls:EmberField.IsActive>
+                            </controls:EmberField>
+                            <!-- Pendants sit behind the figure and leave drag gestures alone. -->
+                            <Canvas Name="WinterOrnaments" Grid.RowSpan="3" IsHitTestVisible="False"
+                                    IsVisible="{Binding IsWinterLook}">
+                                <Path Stroke="#BDA674" StrokeThickness="1.2"
+                                      Data="M 26,7 V61 M 60,12 V41"/>
+                                <Path Fill="#FFD67B" Data="M 22,59 h8 v7 h-8 Z M 60,38 L 63,45 L 69,46 L 64,51 L 65,58 L 60,54 L 54,58 L 55,51 L 50,46 L 57,45 Z"/>
+                                <Ellipse Canvas.Left="13" Canvas.Top="64" Width="26" Height="26" Fill="#B82445"/>
+                                <Ellipse Canvas.Left="15" Canvas.Top="64" Width="21" Height="21" Fill="#EB4356"/>
+                                <Path Stroke="#FFE6A8" StrokeThickness="2" Data="M 14,75 L 20,79 L 26,75 L 32,79 L 38,75"/>
+                                <Path Stroke="#FFE2CF" StrokeThickness="2" StrokeLineCap="Round" Data="M 19,72 L 22,69"/>
+                                <Canvas Canvas.Right="0" Width="72" Height="95">
+                                    <Path Stroke="#BDA674" StrokeThickness="1.2" Data="M 46,7 V45 M 13,12 V72"/>
+                                    <Path Fill="#FFD67B" Data="M 42,42 h8 v7 h-8 Z M 13,69 L 16,77 L 24,78 L 17,84 L 19,92 L 13,87 L 6,92 L 8,84 L 1,78 L 10,77 Z"/>
+                                    <Ellipse Canvas.Left="35" Canvas.Top="47" Width="22" Height="22" Fill="#158479"/>
+                                    <Ellipse Canvas.Left="36" Canvas.Top="47" Width="18" Height="18" Fill="#36C2AF"/>
+                                    <Path Stroke="#DEFFF9" StrokeThickness="1.8" StrokeLineCap="Round"
+                                          Data="M 37,57 Q 46,62 55,57 M 40,53 L 43,51"/>
+                                </Canvas>
+                            </Canvas>
                             <Panel Grid.Row="1" MinHeight="220">
                                 <!-- The crimson light the figure stands in. -->
                                 <Ellipse IsHitTestVisible="False" MaxWidth="340" Height="340" Margin="1,0"
@@ -1048,6 +1141,34 @@
                                     </Canvas>
                                 </Viewbox>
 
+                                <!-- A small evergreen opposite the snowman, behind the moving figure. -->
+                                <Viewbox Name="WinterTree" IsHitTestVisible="False" IsVisible="{Binding IsWinterLook}"
+                                         Width="64" Height="88" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                         Margin="0,0,174,24">
+                                    <Canvas Width="64" Height="88">
+                                        <Ellipse Canvas.Top="22" Width="64" Height="66" Fill="{DynamicResource SnowmanGlowBrush}"/>
+                                        <Path Fill="#8B4D38" Data="M 25,68 h10 v16 h-10 Z"/>
+                                        <Path Fill="#10534B" Stroke="#317A65" StrokeThickness="1.5" StrokeJoin="Round"
+                                              Data="M 30,11 L 14,39 L 20,38 L 8,56 L 16,54 L 3,74 Q 30,80 57,74
+                                                    L 44,54 L 52,56 L 40,38 L 46,39 Z"/>
+                                        <Path Fill="#22856B" Data="M 30,13 L 15,38 L 24,35 L 10,55 L 20,51 L 5,73 L 28,68 Z"/>
+                                        <Path Fill="#39A581" Data="M 30,12 L 15,37 Q 28,32 43,36 Z M 25,39 L 12,54 L 36,46 Z"/>
+                                        <Path Stroke="#D4EFFF" StrokeThickness="2.8" StrokeLineCap="Round"
+                                              Data="M 16,37 Q 22,38 25,35 M 40,39 L 44,38 M 10,55 Q 18,56 21,53
+                                                    M 5,73 Q 16,76 23,73 M 45,55 L 50,55"/>
+                                        <Path Stroke="#FFCE65" StrokeThickness="1.6" Data="M 19,32 Q 30,43 44,46 M 15,48 Q 25,60 48,62"/>
+                                        <Path Stroke="#FF5360" StrokeThickness="5.5" StrokeLineCap="Round"
+                                              Data="M 28,29 v1 M 37,42 v1 M 21,54 v1 M 42,61 v1 M 16,68 v1"/>
+                                        <Path Stroke="#FFEDAC" StrokeThickness="4" StrokeLineCap="Round"
+                                              Data="M 35,34 v1 M 25,45 v1 M 32,58 v1 M 24,65 v1"/>
+                                        <Ellipse Canvas.Left="16" Canvas.Top="-4" Width="28" Height="28" Fill="#24FFBE41"/>
+                                        <Path Fill="#FFCF65" Stroke="#FFF5B9" StrokeThickness="1"
+                                              Data="M 30,1 L 33,7 L 39,8 L 34,12 L 35,18 L 30,15 L 25,18 L 26,12 L 21,8 L 27,7 Z"/>
+                                        <Path Fill="#CE3048" Data="M 33,70 h22 v16 h-22 Z M 31,66 h26 v6 h-26 Z"/>
+                                        <Path Fill="#FFD66F" Data="M 42,66 h4 v20 h-4 Z M 44,66 Q 33,56 37,66 Z M 44,66 Q 55,56 51,66 Z"/>
+                                    </Canvas>
+                                </Viewbox>
+
                                 <!-- Winter: a snowman on the pedestal beside the feet, where the pumpkin stands
                                      at Halloween, and drawn before the figure for the same reason. -->
                                 <Viewbox IsHitTestVisible="False" IsVisible="{Binding IsWinterLook}"
@@ -1077,11 +1198,18 @@
 
                                 <controls:SkinViewer Name="Stage" Skin="{Binding PlayerSkin}" Animated="True" AutoRotate="False"
                                                      Emotes="{Binding HomeEmotes}" HeadDecoration="{Binding StageHeadDecoration}"
-                                                     MaxWidth="300" Margin="0,6,0,26"
+                                                     MaxWidth="320" Margin="0,6,0,0"
                                                      ToolTip.Tip="{DynamicResource Game_ViewerHint}"/>
                             </Panel>
+                            <controls:WinterGarland Name="StageWinterLights" Grid.RowSpan="3" Height="27"
+                                                    VerticalAlignment="Top" IsVisible="{Binding IsWinterLook}"
+                                                    MotionEnabled="{Binding AnimatedBackground}"
+                                                    AutomationProperties.Name="{DynamicResource Home_WinterLights}"/>
                         </Grid>
 
+                        <ProgressBar Grid.Row="1" Height="3" Margin="20,0" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                                     IsVisible="{Binding IsAvatarLoading}" IsIndeterminate="{Binding IsAvatarLoading}"
+                                     AutomationProperties.Name="{DynamicResource Skin_Searching}"/>
                         <StackPanel Grid.Row="2" Spacing="10" Margin="12,6,12,12">
 
                             <!-- The name plate: who is playing, and the two things to change about it. -->
@@ -1095,7 +1223,7 @@
                                         </StackPanel>
                                         <Button Grid.Column="1" Classes="icon" VerticalAlignment="Center"
                                                 Command="{Binding EditNicknameCommand}"
-                                                ToolTip.Tip="{DynamicResource Game_EditNickname}">
+                                                AutomationProperties.Name="{DynamicResource Game_EditNickname}" ToolTip.Tip="{DynamicResource Game_EditNickname}">
                                             <PathIcon Data="{StaticResource IconEdit}"/>
                                         </Button>
                                         <!-- Which skin system to look in; a player can have one in several. -->
@@ -1120,7 +1248,10 @@
                                                                         Command="{Binding SelectSkinSourceCommand}" CommandParameter="Library"/>
                                                             </StackPanel>
                                                         </Border>
-                                                        <TextBlock Text="{Binding SkinSourceLabel}" Classes="muted" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding SkinSourceLabel}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !IsAvatarLoading}"/>
+                                                        <TextBlock Text="{DynamicResource Skin_Searching}" Classes="muted" IsVisible="{Binding IsAvatarLoading}"/>
+                                                        <Button Classes="small" Content="{DynamicResource Skin_Reload}" IsVisible="{Binding !IsSkinSourceLibrary}"
+                                                                Command="{Binding RefreshAvatarCommand}" HorizontalAlignment="Stretch"/>
                                                         <!-- Skins: the way to the library and the editor. -->
                                                         <Button HorizontalAlignment="Stretch" Click="OnOpenSkinsClick">
                                                             <StackPanel Orientation="Horizontal" Spacing="7">
@@ -1147,6 +1278,8 @@
                                                     Command="{Binding FinishEditingNicknameCommand}"
                                                     Content="{DynamicResource Game_NicknameDone}"/>
                                         </Grid>
+                                        <Button Classes="small" IsVisible="{Binding IsSkinSourceLibrary}" HorizontalAlignment="Stretch"
+                                                Content="{DynamicResource Skin_UseNickname}" Command="{Binding SelectSkinSourceCommand}" CommandParameter="Auto"/>
                                         <TextBlock Text="{DynamicResource Game_NicknameRule}" Classes="muted" TextWrapping="Wrap"/>
                                         <controls:Caption Text="{DynamicResource Game_Nicknames}" Margin="0,2,0,0"/>
                                         <ItemsControl ItemsSource="{Binding Nicknames}">
@@ -1191,14 +1324,13 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- Halloween: now and then a bat flutters across, over the panels (behind them it
-             would only blink in the gaps); in winter, light snow. Not hit-testable; off with
-             the live background. -->
-        <controls:EmberField Bats="True" IsLight="{Binding IsThemeLight}" Season="{Binding ActiveSeason}">
+        <!-- One snowfall for the whole home page, transparent to clicks. -->
+        <controls:EmberField Name="HomeSnow" Count="48" Season="{Binding ActiveSeason}"
+                             Opacity="0.68" IsHitTestVisible="False" IsLight="{Binding IsThemeLight}">
             <controls:EmberField.IsActive>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                     <Binding Path="AnimatedBackground"/>
-                    <Binding Path="HasSeasonOverlay"/>
+                    <Binding Path="IsWinterLook"/>
                 </MultiBinding>
             </controls:EmberField.IsActive>
         </controls:EmberField>

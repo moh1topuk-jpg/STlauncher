@@ -7,27 +7,21 @@ using STlauncher.App.Services;
 
 namespace STlauncher.App.Controls;
 
-/// <summary>
-/// The knitted hat the home figure wears in the winter season, painted here texel by texel
-/// like <see cref="PumpkinTexture"/>, at the size of <see cref="PlayerSkin.Enlarged"/>. Two
-/// boxes share it, laid out as a skin lays out its boxes: the hat, eight wide, three high
-/// and eight deep, from (0, 0), and the pompom, two each way, from (0, 12).
-/// </summary>
+/// <summary>Shared pixel atlas for the home stage's winter cap. No files or per-frame painting.</summary>
 internal static class BeanieTexture
 {
-    private const int Width = 32;
-    private const int Height = 16;
+    private const int Width = 40;
+    private const int Height = 51;
     private const int Scale = PlayerSkin.EnlargeFactor;
 
     private static Bitmap? _bitmap;
 
-    private const uint Wool = 0xFFB3243F;
-    private const uint WoolDark = 0xFF8A1A30;
-    private const uint Stripe = 0xFFF2EEE9;
-    private const uint Cuff = 0xFFE8E2DA;
-    private const uint CuffDark = 0xFFC9C1B6;
-    private const uint Pompom = 0xFFFAF7F2;
-    private const uint PompomDark = 0xFFDDD6CC;
+    private const uint Snow = 0xFFFFF9EF;
+    private const uint Rib = 0xFFEAE6EC;
+    private const uint Shadow = 0xFFCECADA;
+    private const uint Red = 0xFFDE2341;
+    private const uint Berry = 0xFFB51134;
+    private const uint Highlight = 0xFFFF4751;
 
     public static Bitmap Get() => _bitmap ??= Paint();
 
@@ -35,15 +29,29 @@ internal static class BeanieTexture
     {
         var pixels = new uint[Width * Height];
 
-        // The hat: top and bottom faces in the first eight rows, the sides in rows 8 to 10.
-        Fill(pixels, 8, 0, 8, 8, (x, y) => (x + y) % 4 == 0 ? WoolDark : Wool);
-        Fill(pixels, 16, 0, 8, 8, (_, _) => CuffDark);
-        Fill(pixels, 0, 8, 32, 3, Side);
-
-        // The pompom: two each way.
-        Fill(pixels, 2, 12, 2, 2, (_, _) => Pompom);
-        Fill(pixels, 4, 12, 2, 2, (_, _) => PompomDark);
-        Fill(pixels, 0, 14, 8, 2, (x, y) => (x + y) % 3 == 0 ? PompomDark : Pompom);
+        // Cuff, stepped crown, folded tip and pompom. Each band starts with the two
+        // horizontal faces, then one continuous strip around the four sides.
+        Fill(pixels, 0, 0, 40, 10, (_, _) => Snow);
+        Fill(pixels, 0, 10, 40, 2, (x, y) => (x % 2, y) switch
+        {
+            (0, 0) => Snow,
+            (1, 1) => Shadow,
+            _ => Rib
+        });
+        Fill(pixels, 0, 12, 36, 33, (x, y) => ((x + y * 3) % 7) switch
+        {
+            0 or 3 => Highlight,
+            5 => Berry,
+            _ => Red
+        });
+        Fill(pixels, 0, 21, 36, 2, (x, y) => (x % 9, y) switch
+        {
+            (4, 0) or (3 or 5, 1) => Snow,
+            (4, 1) => 0xFFFFBE45,
+            (0 or 8, _) or (2 or 6, 0) => Berry,
+            _ => Red
+        });
+        Fill(pixels, 0, 45, 12, 6, (x, y) => y == 5 ? Rib : (x + 2 * y) % 4 == 0 ? Rib : Snow);
 
         var bitmap = new WriteableBitmap(
             new PixelSize(Width * Scale, Height * Scale), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
@@ -65,14 +73,6 @@ internal static class BeanieTexture
 
         return bitmap;
     }
-
-    /// <summary>A side, top row first: red knit with a row of white stitches, then the turned-up cuff.</summary>
-    private static uint Side(int x, int y) => y switch
-    {
-        0 => x % 3 == 0 ? WoolDark : Wool,
-        1 => x % 2 == 0 ? Stripe : Wool,
-        _ => x % 2 == 0 ? Cuff : CuffDark
-    };
 
     private static void Fill(uint[] pixels, int left, int top, int width, int height, Func<int, int, uint> texel)
     {

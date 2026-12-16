@@ -35,6 +35,8 @@ public partial class MainWindowViewModel
     /// </summary>
     private readonly Dictionary<string, int> _modFileCounts = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly HashSet<Instance> _countingMods = new();
+
     private void ApplyBuildFilter()
     {
         var selected = SelectedInstance;
@@ -47,21 +49,17 @@ public partial class MainWindowViewModel
                             || (i.VersionId?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false))
                 .ToList();
 
+        var missing = new List<(Instance Instance, string Directory)>();
         foreach (var instance in filtered)
         {
-            if (!_modFileCounts.TryGetValue(instance.Id, out var count))
-            {
-                count = CountModFiles(instance);
-                _modFileCounts[instance.Id] = count;
-            }
-
-            instance.DetectedModCount = count;
+            if (_modFileCounts.TryGetValue(instance.Id, out var count))
+                instance.DetectedModCount = count;
+            else if (_countingMods.Add(instance))
+                missing.Add((instance, _instances.GameDirectory(instance)));
         }
+        if (missing.Count > 0) _ = CountMissingModsAsync(missing);
 
-        // The same builds in the same order: nothing to rebuild. Emptying the list and
-        // filling it again dropped the selection on the way, and putting it back ran
-        // everything a real change of build runs - the mod list was read a second time
-        // at every start because of it.
+        // Avoid resetting selection when only the counts changed.
         if (Instances.SequenceEqual(filtered))
         {
             return;
@@ -98,15 +96,27 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>
-    /// Mod files in the build's folder: the count an imported build shows, since it has no
-    /// catalog list. A glance at one directory, cheap enough to do for every row.
-    /// </summary>
-    private int CountModFiles(Instance instance)
+    // Do not hold up the active build on a slow external folder. Only apply
+    // results to the original instance, and never replace a newer live count.
+    private async Task CountMissingModsAsync(List<(Instance Instance, string Directory)> missing)
+    {
+        var counts = await Task.Run(() => missing.Select(row => CountModFiles(row.Directory)).ToArray());
+        for (var i = 0; i < missing.Count; i++)
+        {
+            var (instance, directory) = missing[i];
+            _countingMods.Remove(instance);
+            if (!_allInstances.Contains(instance) || _instances.GameDirectory(instance) != directory ||
+                !_modFileCounts.TryAdd(instance.Id, counts[i])) continue;
+
+            instance.DetectedModCount = counts[i];
+        }
+    }
+
+    private static int CountModFiles(string directory)
     {
         try
         {
-            var mods = System.IO.Path.Combine(_instances.GameDirectory(instance), "mods");
+            var mods = ModManager.ModsDirectory(directory);
 
             // Switched-off mods count too: the mods tab lists them, and two numbers for
             // one folder read as a bug.
@@ -159,7 +169,7 @@ public partial class MainWindowViewModel
             _refreshingListItem = false;
         }
 
-        // The header binds to SelectedInstance.Name and friends; the instance is not
+        // The header binds to SelectedInstance.Name and friends; only mod counts are
         // observable, so tell the bindings to read it again.
         if (wasSelected)
         {

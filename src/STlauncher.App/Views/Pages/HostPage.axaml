@@ -166,12 +166,12 @@
         <Border IsHitTestVisible="False" Background="{DynamicResource HomeGlowBrush}"/>
 
         <ScrollViewer>
-            <StackPanel Margin="40,22,40,28" Spacing="16" MaxWidth="1240">
+            <StackPanel Margin="28,8,28,18" Spacing="16" MaxWidth="1240">
 
                 <!-- ======== Heading and the switch between the two halves ======== -->
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                     <StackPanel Spacing="4">
-                        <TextBlock Text="{DynamicResource Host_Title}" Classes="page-title large"/>
+                        <TextBlock Text="{DynamicResource Host_Title}" Classes="page-title"/>
                         <TextBlock Text="{DynamicResource Host_Subtitle}" Classes="muted" FontSize="13.5" TextWrapping="Wrap"/>
                     </StackPanel>
                     <Border Grid.Column="1" Classes="segments halves" VerticalAlignment="Bottom">

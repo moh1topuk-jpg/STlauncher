@@ -35,6 +35,7 @@ public sealed class LocalizationService
     public void Apply(string? language)
     {
         var normalized = Normalize(language);
+        if (_current is not null && Current == normalized) return;
         Current = normalized;
 
         if (Application.Current is not { } app)

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using STlauncher.Core.Http;
+using STlauncher.Core.Instances;
 using STlauncher.Core.Loaders;
 using STlauncher.Core.Mods;
 using Xunit;
@@ -35,6 +36,55 @@ public class ModManagerTests
         Assert.Equal(2, result.Count);
         Assert.Contains(result, m => m.FileName == "sodium.jar" && m.Enabled);
         Assert.Contains(result, m => m.FileName == "lithium.jar.disabled" && !m.Enabled);
+    }
+
+    [Fact]
+    public void BuildInventory_ReconcilesByFolderAndRetainsRequiredCatalogRecords()
+    {
+        var gameDir = TempGameDir();
+        try
+        {
+            File.WriteAllText(Path.Combine(ModManager.ModsDirectory(gameDir), "local.jar.disabled"), "jar");
+            Directory.CreateDirectory(Path.Combine(gameDir, "resourcepacks", "unpacked"));
+            Directory.CreateDirectory(Path.Combine(gameDir, "shaderpacks"));
+            File.WriteAllText(Path.Combine(gameDir, "shaderpacks", "light.zip"), "pack");
+            var inventory = new BuildInventory(CreateManager(), gameDir);
+            var records = new List<InstalledModRecord>
+            {
+                new() { FileName = "LOCAL.jar.disabled" },
+                new() { FileName = "unpacked", Folder = "resourcepacks" },
+                new() { FileName = "light.zip", Folder = "shaderpacks" },
+                new() { FileName = "light.zip", Folder = "resourcepacks" },
+                new() { FileName = "missing.jar", Source = ModSource.Catalog, Required = true },
+                new() { FileName = "absent.jar" }
+            };
+
+            Assert.False(Assert.Single(inventory.Mods).Enabled);
+            Assert.Equal("light.zip", Assert.Single(inventory.Shaders).FileName);
+            Assert.Equal(2, inventory.RemoveMissing(records));
+            Assert.Equal(new[] { "LOCAL.jar.disabled", "unpacked", "light.zip", "missing.jar" },
+                records.Select(r => r.FileName));
+            Assert.Equal(0, inventory.RemoveMissing(records));
+        }
+        finally
+        {
+            Directory.Delete(gameDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DetectedModCount_NotifiesOnlyChangedLabelsAndStaysOutOfTheDefinition()
+    {
+        var build = new Instance();
+        var changes = new List<string?>();
+        build.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        build.DetectedModCount = 37;
+        build.DetectedModCount = 37;
+        Assert.Equal(37, build.ModCount);
+        Assert.Equal(new[] { nameof(Instance.DetectedModCount), nameof(Instance.ModCount) }, changes);
+        var json = System.Text.Json.JsonSerializer.Serialize(build);
+        Assert.DoesNotContain(nameof(Instance.DetectedModCount), json);
+        Assert.DoesNotContain(nameof(Instance.ModCount), json);
     }
 
     [Fact]

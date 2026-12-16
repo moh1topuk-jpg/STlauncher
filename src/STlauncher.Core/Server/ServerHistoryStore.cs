@@ -123,6 +123,16 @@ public sealed class ServerHistoryStore
         }
     }
 
+    internal ServerSample? LatestFor(string address, DateTimeOffset now)
+    {
+        // Older history without an address is useful for charts, never for a status badge.
+        lock (_gate)
+        {
+            return _samples.LastOrDefault(s => s.Time <= now && s.Online >= 0 &&
+                ServerStatsSnapshot.SameServer(s.Address, address));
+        }
+    }
+
     /// <summary>Records a reading. Returns false when it was too close to the previous one.</summary>
     public bool Add(string address, int online, DateTimeOffset? at = null)
     {
@@ -147,7 +157,8 @@ public sealed class ServerHistoryStore
             });
 
             _samples.RemoveAll(s => time - s.Time > Retention);
-            _samples.Sort((a, b) => a.Time.CompareTo(b.Time));
+            if (_samples.Count > 1 && _samples[^2].Time > time)
+                _samples.Sort((a, b) => a.Time.CompareTo(b.Time));
 
             if (RaiseRecord(address, online, time))
             {

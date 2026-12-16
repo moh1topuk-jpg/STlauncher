@@ -53,19 +53,19 @@ public sealed class ModManager
             return Array.Empty<InstalledMod>();
         }
 
-        return Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
-            .Where(IsModFile)
-            .Select(path =>
+        // DirectoryInfo carries the size and creation time from enumeration on Windows.
+        // Avoid a separate metadata request for each jar on slow or scanned drives.
+        return new DirectoryInfo(directory).EnumerateFiles()
+            .Where(info => IsModFile(info.Name))
+            .Select(info =>
             {
-                var fileName = Path.GetFileName(path);
+                var fileName = info.Name;
                 var enabled = !fileName.EndsWith(DisabledSuffix, StringComparison.OrdinalIgnoreCase);
                 var display = enabled
                     ? Path.GetFileNameWithoutExtension(fileName)
                     : Path.GetFileNameWithoutExtension(fileName[..^DisabledSuffix.Length]);
 
-                var info = new FileInfo(path);
-
-                return new InstalledMod(fileName, display, path, enabled, info.Length) { CreatedUtc = info.CreationTimeUtc };
+                return new InstalledMod(fileName, display, Path.Combine(directory, fileName), enabled, info.Length) { CreatedUtc = info.CreationTimeUtc };
             })
             .OrderByDescending(m => m.Enabled)
             .ThenBy(m => m.DisplayName, StringComparer.OrdinalIgnoreCase)
@@ -85,16 +85,14 @@ public sealed class ModManager
             return Array.Empty<InstalledMod>();
         }
 
-        return Directory.EnumerateFileSystemEntries(directory, "*", SearchOption.TopDirectoryOnly)
-            .Where(p => !Path.GetFileName(p).StartsWith('.'))
-            .Where(p => Directory.Exists(p) || p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-            .Select(path =>
+        return new DirectoryInfo(directory).EnumerateFileSystemInfos()
+            .Where(entry => !entry.Name.StartsWith('.'))
+            .Where(entry => entry is DirectoryInfo || entry.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            .Select(entry =>
             {
-                var fileName = Path.GetFileName(path);
-                var size = Directory.Exists(path) ? 0 : new FileInfo(path).Length;
-                var display = Directory.Exists(path) ? fileName : Path.GetFileNameWithoutExtension(fileName);
-
-                return new InstalledMod(fileName, display, path, true, size, folder);
+                var display = entry is DirectoryInfo ? entry.Name : Path.GetFileNameWithoutExtension(entry.Name);
+                return new InstalledMod(entry.Name, display, Path.Combine(directory, entry.Name), true,
+                    entry is FileInfo file ? file.Length : 0, folder);
             })
             .OrderBy(m => m.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();

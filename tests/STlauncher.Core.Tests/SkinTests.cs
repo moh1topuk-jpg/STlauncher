@@ -199,6 +199,18 @@ public class SkinTests
         Assert.Equal((width, height), (w, h));
     }
 
+    [Theory]
+    [InlineData(64, 32, true)]
+    [InlineData(64, 64, true)]
+    [InlineData(128, 128, true)]
+    [InlineData(256, 128, true)]
+    [InlineData(1024, 1024, true)]
+    [InlineData(128, 96, false)]
+    [InlineData(2048, 2048, false)]
+    [InlineData(48, 48, false)]
+    public void NicknamePreview_RequiresStandardTextureProportions(int width, int height, bool allowed)
+        => Assert.Equal(allowed, SkinFile.IsPreviewTexture(PngHeader(width, height)));
+
     [Fact]
     public void Inspect_RefusesWhatIsNotAPng()
     {

@@ -301,12 +301,6 @@ public partial class MainWindowViewModel
                 SelectedSkinSource = Services.SkinSource.Library;
             }
 
-            // At once, not after the pause the nickname box needs between keystrokes.
-            if (_skins.WornLibrarySkin is { } worn)
-            {
-                PlayerSkin = worn;
-            }
-
             RefreshWornSkinFlags();
             OnPropertyChanged(nameof(SkinSourceLabel));
             SaySkins(IsSkinInGameOn
@@ -389,7 +383,7 @@ public partial class MainWindowViewModel
 
         try
         {
-            var skin = await _skins.GetSkinAsync(nick, SkinSource.Auto);
+            var skin = await Task.Run(() => _skins.GetSkinAsync(nick, SkinSource.Auto));
 
             if (skin.IsDefault || SkinPng.FromBitmap(skin.Texture) is not { } image)
             {

@@ -63,7 +63,20 @@ public sealed class VersionService
         }
 
         var path = await EnsureVersionJsonAsync(versionId, cancellationToken).ConfigureAwait(false);
-        var json = _metadata.ReadVersionJsonFile(path);
+        VersionJson json;
+        try
+        {
+            json = _metadata.ReadVersionJsonFile(path);
+            if (string.IsNullOrWhiteSpace(json.Id)) throw new InvalidDataException("Missing version ID.");
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidDataException)
+        {
+            // Only repair official metadata. Imported profiles have no authoritative remote copy.
+            var official = await FindAsync(versionId, cancellationToken).ConfigureAwait(false);
+            if (official is null) throw;
+            await _metadata.DownloadVersionJsonAsync(versionId, official.Url, cancellationToken).ConfigureAwait(false);
+            json = _metadata.ReadVersionJsonFile(path);
+        }
 
         if (string.IsNullOrEmpty(json.InheritsFrom))
         {

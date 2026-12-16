@@ -56,6 +56,15 @@ public static class SkinFile
         };
     }
 
+    // Some nickname providers serve HD versions of the same UV layout.
+    // Reject unrelated images before decoding them or skipping the next provider.
+    public static bool IsPreviewTexture(ReadOnlySpan<byte> bytes)
+    {
+        var format = Inspect(bytes, out var width, out var height);
+        return format != SkinFileKind.NotPng && width is 64 or 128 or 256 or 512 or 1024 &&
+               (height == width || height == width / 2);
+    }
+
     private static int ReadInt(ReadOnlySpan<byte> bytes)
         => bytes[0] << 24 | bytes[1] << 16 | bytes[2] << 8 | bytes[3];
 }

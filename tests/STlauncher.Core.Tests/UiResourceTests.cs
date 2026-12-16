@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Xunit;
 
 namespace STlauncher.Core.Tests;
@@ -30,6 +31,185 @@ public class UiResourceTests
 
         Assert.NotNull(directory);
         return directory!.FullName;
+    }
+
+    [Fact]
+    public void MainWindowStartsWithHomeOnlyAndCanReachEveryRailPage()
+    {
+        var views = Path.Combine(RepoRoot(), "src", "STlauncher.App", "Views");
+        var window = XElement.Load(Path.Combine(views, "MainWindow.axaml"));
+        var deck = window.Descendants().Single(x => (string?)x.Attribute("Name") == "PageDeck");
+        Assert.Equal("GamePage", Assert.Single(deck.Elements()).Name.LocalName);
+
+        var destinations = window.Descendants().Where(x => (string?)x.Attribute("Classes") == "rail").ToArray();
+        Assert.NotEmpty(destinations);
+        var routes = File.ReadAllText(Path.Combine(views, "MainWindow.Pages.cs"));
+        foreach (var button in destinations)
+        {
+            Assert.NotNull(button.Attribute("AutomationProperties.Name"));
+            var section = button.Attribute("CommandParameter")!.Value;
+            if (section != "Game") Assert.Contains($"ShellSection.{section} => new {section}Page()", routes);
+        }
+    }
+
+    [Fact]
+    public void HomeSeparatesLaunchActionsAndHasOneNonInteractiveSnowLayer()
+    {
+        var app = Path.Combine(RepoRoot(), "src", "STlauncher.App");
+        var home = XElement.Load(Path.Combine(app, "Views", "Pages", "GamePage.axaml"));
+        var buttons = home.Descendants().Where(x => x.Name.LocalName == "Button");
+        foreach (var command in new[] { "PlayCommand", "PlayOnServerCommand", "AddBuildFromCodeCommand" })
+            Assert.Contains(buttons, x => (string?)x.Attribute("Command") == "{Binding " + command + "}");
+
+        var fields = home.Descendants().Where(x => x.Name.LocalName == "EmberField").ToArray();
+        var snow = Assert.Single(fields.Where(x => (string?)x.Attribute("Name") == "HomeSnow"));
+        Assert.Equal("False", (string?)snow.Attribute("IsHitTestVisible"));
+        Assert.Equal("Panel", snow.Parent!.Name.LocalName);
+        foreach (var option in new[] { "IsWinterLook", "AnimatedBackground" })
+            Assert.Contains(snow.Descendants(), el => (string?)el.Attribute("Path") == option);
+        Assert.All(fields.Except(new[] { snow }), x =>
+            Assert.Contains(x.Ancestors(), parent => (string?)parent.Attribute("Name") == "FigureSlot"));
+    }
+
+    [Fact]
+    public void SeasonalLandscapeSharesTheLookAndDoesNotBlockTheLights()
+    {
+        var app = Path.Combine(RepoRoot(), "src", "STlauncher.App");
+        var home = XElement.Load(Path.Combine(app, "Views", "Pages", "GamePage.axaml"));
+        var image = home.Descendants().Single(x => (string?)x.Attribute("Name") == "Landscape");
+        Assert.Equal("{Binding Artwork.Landscape^}", (string?)image.Attribute("Source"));
+        Assert.Equal("{Binding IsWinterLook}", (string?)image.Attribute("Classes.winter"));
+        Assert.Equal("False", (string?)image.Attribute("IsHitTestVisible"));
+        Assert.Contains(image.ElementsAfterSelf(), x => (string?)x.Attribute("Name") == "WinterLights");
+        foreach (var file in new[] { "home-dusk.png", "home-winter.png" })
+            Assert.True(File.Exists(Path.Combine(app, "Assets", file)));
+    }
+
+    [Fact]
+    public void WinterDecorationsFollowTheHomeSeasonAndLeaveControlsClickable()
+    {
+        var home = XElement.Load(Path.Combine(RepoRoot(), "src", "STlauncher.App", "Views", "Pages", "GamePage.axaml"));
+        foreach (var name in new[] { "WinterTree", "WinterOrnaments", "WinterGifts", "ServerFrost", "FriendsFrost" })
+        {
+            var art = Assert.Single(home.Descendants().Where(x => (string?)x.Attribute("Name") == name));
+            Assert.Equal("{Binding IsWinterLook}", (string?)art.Attribute("IsVisible"));
+            Assert.Equal("False", (string?)art.Attribute("IsHitTestVisible"));
+        }
+
+        var stage = Assert.Single(home.Descendants().Where(x => (string?)x.Attribute("Name") == "Stage"));
+        Assert.Equal("{Binding StageHeadDecoration}", (string?)stage.Attribute("HeadDecoration"));
+        Assert.Equal("True", (string?)stage.Attribute("Animated"));
+    }
+
+    [Fact]
+    public void HomeGarlandsReceiveInputAndRespectTheSeasonAndMotionSettings()
+    {
+        var home = XElement.Load(Path.Combine(RepoRoot(), "src", "STlauncher.App", "Views", "Pages", "GamePage.axaml"));
+        var strings = home.Descendants().Where(x => x.Name.LocalName == "WinterGarland").ToArray();
+        Assert.Equal(2, strings.Length);
+        foreach (var lights in strings)
+        {
+            Assert.Equal("{Binding IsWinterLook}", (string?)lights.Attribute("IsVisible"));
+            Assert.Equal("{Binding AnimatedBackground}", (string?)lights.Attribute("MotionEnabled"));
+            Assert.DoesNotContain(lights.AncestorsAndSelf(), x => (string?)x.Attribute("IsHitTestVisible") == "False");
+            Assert.NotNull(lights.Attribute("AutomationProperties.Name"));
+        }
+    }
+
+    [Fact]
+    public void LauncherScreensShareSeasonalArtworkAndBothServerBadgesUseTheSameSource()
+    {
+        var views = Path.Combine(RepoRoot(), "src", "STlauncher.App", "Views");
+        XElement Page(string name) => XElement.Load(Path.Combine(views, name + ".axaml"));
+        void Uses(string page, string binding) => Assert.Contains(Page(page).Descendants(), element =>
+            element.Name.LocalName == "Image" && (string?)element.Attribute("Source") == "{Binding " + binding + "}");
+
+        Assert.Equal("{Binding Artwork.Icon}", (string?)Page("MainWindow").Attribute("Icon"));
+        Uses("MainWindow", "Artwork.Logo");
+        Uses("SplashOverlay", "Artwork.Logo");
+        Uses("OnboardingOverlay", "Owner.Artwork.Logo");
+        Uses("Pages/GamePage", "ServerBadge");
+        Uses("Pages/ServerPage", "ServerBadge");
+    }
+
+    [Theory]
+    [InlineData("app.ico")]
+    [InlineData("app-standard.ico")]
+    public void LauncherIconContainsTrayAndDesktopSizes(string name)
+    {
+        var data = File.ReadAllBytes(Path.Combine(RepoRoot(), "src", "STlauncher.App", "Assets", name));
+        Assert.Equal(1, BitConverter.ToUInt16(data, 2));
+        var entries = Enumerable.Range(0, BitConverter.ToUInt16(data, 4)).Select(i => 6 + i * 16).ToArray();
+        foreach (var width in new byte[] { 16, 32, 48, 0 }) // zero encodes 256
+            Assert.Contains(entries, i => data[i] == width && data[i + 1] == width);
+        foreach (int entry in entries)
+        {
+            int start = BitConverter.ToInt32(data, entry + 12);
+            int length = BitConverter.ToInt32(data, entry + 8);
+            Assert.InRange(start, 6 + entries.Length * 16, data.Length - 1);
+            Assert.InRange(length, 1, data.Length - start);
+        }
+    }
+
+    private static XElement SettingsPage() => XElement.Load(
+        Path.Combine(RepoRoot(), "src", "STlauncher.App", "Views", "Pages", "SettingsPage.axaml"));
+
+    [Fact]
+    public void EachSettingsSectionHasOneNavigationTargetAndAHeading()
+    {
+        var page = SettingsPage();
+        var index = page.Descendants().Single(x => (string?)x.Attribute("Name") == "IndexPanel");
+        var groups = page.Descendants().Single(x => (string?)x.Attribute("Name") == "SearchRoot");
+        var targets = index.Elements().Select(x => (string?)x.Attribute("Tag")).ToArray();
+        Assert.NotEmpty(targets);
+        Assert.Equal(targets.Length, targets.Distinct().Count());
+        Assert.Equal(targets, groups.Elements().Select(x => (string?)x.Attribute("Name")).ToArray());
+        Assert.All(groups.Elements(), group => Assert.Single(group.Elements()
+            .Where(x => x.Attributes().Any(a => a.Name.LocalName == "SettingsSearch.Heading"))));
+    }
+
+    [Fact]
+    public void SettingsPaletteEntriesOpenTheSectionAdvertisedByTheMenu()
+    {
+        var page = SettingsPage();
+        var buttons = page.Descendants().Single(x => (string?)x.Attribute("Name") == "IndexPanel").Elements();
+        var groups = page.Descendants().Single(x => (string?)x.Attribute("Name") == "SearchRoot")
+            .Elements().ToDictionary(x => x.Attribute("Name")!.Value);
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "STlauncher.App", "Controls", "SettingsSearchIndex.cs"));
+        var entries = Regex.Matches(source, @"new\(""(\w+)"",\s*""(\w+)""");
+        Assert.NotEmpty(entries);
+        foreach (Match entry in entries)
+        {
+            var title = "{DynamicResource " + entry.Groups[1].Value + "}";
+            var menu = "{DynamicResource " + entry.Groups[2].Value + "}";
+            var button = buttons.Single(b => b.Descendants().Any(x => (string?)x.Attribute("Text") == menu));
+            var group = groups[button.Attribute("Tag")!.Value];
+            Assert.Contains(group.Descendants(), element =>
+                (string?)element.Attribute("Text") == title || (string?)element.Attribute("Content") == title);
+        }
+    }
+
+    [Fact]
+    public void SettingsSwitchesHaveAccessibleLabels()
+    {
+        var switches = SettingsPage().Descendants().Where(x => x.Name.LocalName == "ToggleSwitch");
+        Assert.NotEmpty(switches);
+        Assert.All(switches, control =>
+            Assert.False(string.IsNullOrWhiteSpace((string?)control.Attribute("AutomationProperties.Name"))));
+    }
+
+    [Theory]
+    [InlineData("GamePage")]
+    [InlineData("ServerPage")]
+    public void ServerIndicatorsDistinguishPendingFromOffline(string page)
+    {
+        var text = File.ReadAllText(Path.Combine(RepoRoot(), "src", "STlauncher.App", "Views", "Pages", page + ".axaml"));
+        Assert.Contains("{Binding IsServerPending}", text);
+        Assert.Contains("{Binding IsServerOffline}", text);
+        Assert.Contains("{Binding HasRecentCount}", text);
+        Assert.Contains("{Binding RefreshServerStatusCommand}", text);
+        Assert.DoesNotContain("{Binding !IsServerOnline}", text);
+        if (page == "ServerPage") Assert.Contains("{DynamicResource Server_CheckingOnline}", text);
     }
 
     private static Dictionary<string, HashSet<string>> ReadKeys(string path)

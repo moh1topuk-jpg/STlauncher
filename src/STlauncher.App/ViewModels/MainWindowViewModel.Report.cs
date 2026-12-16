@@ -221,7 +221,15 @@ public partial class MainWindowViewModel
             // The copy for the developer goes at the same time, to the relay, as redacted
             // text. Whatever becomes of it, Telegram is the report; this is the extra.
             var relayCopy = SendReportToRelayAsync(version, comment);
-            var outcome = await _reportSender.SendAsync(ReportUrl, zipPath, Username, version, comment, _installId);
+            SupportReportOutcome outcome;
+            try
+            {
+                outcome = await _reportSender.SendAsync(ReportUrl, zipPath, Username, version, comment);
+            }
+            catch (Exception ex)
+            {
+                outcome = new SupportReportOutcome(false, ex.Message);
+            }
             var reportId = await relayCopy;
 
             if (outcome.Sent || reportId is not null)
@@ -279,7 +287,7 @@ public partial class MainWindowViewModel
                 AddTail(zip, LastGameLogPath, "game.log");
                 AddTail(zip, CrashReportPath, "crash-report.txt");
                 AddTail(zip, Path.Combine(_paths.Root, "crash.log"), "launcher-crash.log");
-                AddTail(zip, Path.Combine(_paths.Root, "settings.json"), "settings.json");
+                // BuildSupportSummary includes the diagnostic settings without the installation ID.
 
                 // The launcher's own health: interface freezes and how the last start went.
                 AddFreezeReports(zip);

@@ -368,7 +368,7 @@ public partial class MainWindowViewModel
     /// between the player and the first frame. The lists are emptied at once - they are
     /// another build's - and filled when the reading is done.
     /// </summary>
-    private void RefreshPacksInBackground()
+    private void RefreshPacksInBackground(IReadOnlyList<InstalledMod> shaders)
     {
         var run = ++_packsRun;
         var instance = SelectedInstance;
@@ -382,7 +382,7 @@ public partial class MainWindowViewModel
         SelectedResourcePack = null;
 
         // Cheap, and the shaders tab reads the mod list that is already here.
-        RefreshShaders();
+        RefreshShaders(shaders);
 
         _ = Task.Run(() =>
         {
@@ -421,11 +421,11 @@ public partial class MainWindowViewModel
                 }
 
                 RefreshPacks();
-            });
+            }, Avalonia.Threading.DispatcherPriority.Background);
         });
     }
 
-    private void RefreshShaders()
+    private void RefreshShaders(IReadOnlyList<InstalledMod>? shaders = null)
     {
         _shaderLoaders = ShaderConfig.Detect(InstalledMods.Where(m => m.IsMod && m.Enabled).Select(m => m.FileName));
         HasShaderLoader = _shaderLoaders.Count > 0;
@@ -436,7 +436,7 @@ public partial class MainWindowViewModel
 
         ShaderPacks.Clear();
 
-        foreach (var file in _mods.ListPacks(InstanceDirectory, CatalogPlacement.ShaderPacksFolder))
+        foreach (var file in shaders ?? _mods.ListPacks(InstanceDirectory, CatalogPlacement.ShaderPacksFolder))
         {
             ShaderPacks.Add(new ShaderPackItem(file, FindRecord(file.FileName, CatalogPlacement.ShaderPacksFolder))
             {

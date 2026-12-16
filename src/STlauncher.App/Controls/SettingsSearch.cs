@@ -23,9 +23,8 @@ namespace STlauncher.App.Controls;
 /// marked rows, or a whole card with no marked rows in it, counts as a row.
 /// <para>
 /// <c>Heading="True"</c> marks a section title: it stays while anything under it does,
-/// and a query that matches it shows the whole section. <c>Expand="True"</c> marks a
-/// folded part that the search may open; anything else that is hidden stays hidden, so
-/// a search never reveals what the page chose not to show.
+/// and a query that matches it shows the whole section.
+/// Hidden controls, including owner tools, stay hidden.
 /// </para>
 /// Visibility is overridden at animation priority and handed back on the next pass, so
 /// the page's own bindings are never replaced.
@@ -38,9 +37,6 @@ public static class SettingsSearch
     public static readonly AttachedProperty<bool> HeadingProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("Heading", typeof(SettingsSearch));
 
-    public static readonly AttachedProperty<bool> ExpandProperty =
-        AvaloniaProperty.RegisterAttached<Control, bool>("Expand", typeof(SettingsSearch));
-
     /// <summary>The overrides of the last pass, per page root, to be undone before the next one.</summary>
     private static readonly AttachedProperty<List<IDisposable>?> OverridesProperty =
         AvaloniaProperty.RegisterAttached<Control, List<IDisposable>?>("Overrides", typeof(SettingsSearch));
@@ -52,10 +48,6 @@ public static class SettingsSearch
     public static bool GetHeading(Control control) => control.GetValue(HeadingProperty);
 
     public static void SetHeading(Control control, bool value) => control.SetValue(HeadingProperty, value);
-
-    public static bool GetExpand(Control control) => control.GetValue(ExpandProperty);
-
-    public static void SetExpand(Control control, bool value) => control.SetValue(ExpandProperty, value);
 
     /// <summary>
     /// Shows only what matches the query under <paramref name="root"/>. Returns how many
@@ -122,23 +114,7 @@ public static class SettingsSearch
         /// <summary>True when the control ends up on screen.</summary>
         public bool Visit(Control control, bool showAll)
         {
-            if (!control.IsVisible)
-            {
-                if (!GetExpand(control))
-                {
-                    return false;
-                }
-
-                // A folded part: looked into, and opened only if something inside is wanted.
-                var opened = VisitInside(control, showAll);
-
-                if (opened)
-                {
-                    Override(control, true);
-                }
-
-                return opened;
-            }
+            if (!control.IsVisible) return false;
 
             var shown = VisitInside(control, showAll);
 
@@ -200,7 +176,7 @@ public static class SettingsSearch
 
         private static bool HasMarkedDescendant(Control control)
             => control.GetLogicalDescendants().OfType<Control>().Any(c =>
-                c.IsSet(KeywordsProperty) || GetHeading(c) || GetExpand(c));
+                c.IsSet(KeywordsProperty) || GetHeading(c));
 
         private bool Matches(Control control)
         {
@@ -208,7 +184,17 @@ public static class SettingsSearch
             Collect(control, text);
             var haystack = text.ToString();
 
-            return _words.All(word => haystack.Contains(word, StringComparison.Ordinal));
+            return _words.All(word => ContainsTerm(haystack, word));
+        }
+
+        // A short technical term such as RAM must not match "frames" or "program".
+        private static bool ContainsTerm(string text, string word)
+        {
+            if (word.Length != 3 || !word.All(char.IsAsciiLetter))
+                return text.Contains(word, StringComparison.Ordinal);
+
+            return text.StartsWith(word, StringComparison.Ordinal)
+                || text.Contains(" " + word, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -221,7 +207,7 @@ public static class SettingsSearch
             var title = heading.GetSelfAndLogicalDescendants().OfType<TextBlock>().FirstOrDefault()?.Text;
             var haystack = Normalize(title);
 
-            return haystack.Length > 0 && _words.All(word => haystack.Contains(word, StringComparison.Ordinal));
+            return haystack.Length > 0 && _words.All(word => ContainsTerm(haystack, word));
         }
 
         /// <summary>Everything the control says in words, shown at the moment or not.</summary>

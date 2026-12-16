@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -54,12 +55,12 @@ public partial class MainWindowViewModel
     /// <summary>The all-time record: the collector's when it has one, the launcher's own otherwise.</summary>
     private (int Online, DateTimeOffset? At)? BestRecord()
     {
-        var remote = _remoteStats?.Summary?.Peak;
+        var remote = CurrentSummary?.Peak;
         var local = _serverHistory?.GetRecord(ServerAddress);
 
         if (remote is { } r && (local is null || r >= local.Online))
         {
-            return (r, _remoteStats?.Summary?.PeakAt);
+            return (r, CurrentSummary?.PeakAt);
         }
 
         return local is null ? null : (local.Online, local.Time);
@@ -75,7 +76,7 @@ public partial class MainWindowViewModel
             : ServerPeak;
 
         // The tile on the server page: the collector's record when it has one, else ours.
-        if (_remoteStats?.Summary?.Peak is null && record is { } own)
+        if (CurrentSummary?.Peak is null && record is { } own)
         {
             ServerRecordValue = own.Online.ToString(CultureInfo.CurrentCulture);
             ServerRecordCaption = own.At is { } at ? at.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.CurrentCulture) : string.Empty;
@@ -83,15 +84,11 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>"33 online on Showtime" for the small card on the main screen.</summary>
-    public string OnlineNowLabel => IsServerOnline
-        ? Localize("Game_OnlineNow", "{0} online on {1}", ServerOnlineValue, ServerName)
-        : Localize("Game_ServerQuiet", "{0} is not responding", ServerName);
-
-    partial void OnIsServerOnlineChanged(bool value)
+    public string OnlineNowLabel => ServerResponded switch
     {
-        OnPropertyChanged(nameof(OnlineNowLabel));
-        OnPropertyChanged(nameof(ServerTileLine));
-    }
+        true => Localize("Game_OnlineNow", "{0} online on {1}", ServerOnlineValue, ServerName),
+        _ => ServerTileLine
+    };
 
     /// <summary>"Online over 24 hours" / "over 7 days", above the chart.</summary>
     public string ChartTitle => MonitoringRange == MonitoringRange.Week
@@ -156,9 +153,17 @@ public partial class MainWindowViewModel
 
     private ServerHistoryStore _serverHistory = null!;
     private DispatcherTimer? _serverTimer;
+    private readonly SemaphoreSlim _historyWrites = new(1, 1);
 
     /// <summary>Statistics published by the collector. Null until one is configured and reachable.</summary>
     private ServerStatsSnapshot? _remoteStats;
+    private readonly ServerStatusProbe _statusProbe;
+    private CancellationTokenSource? _statusRequest;
+    private IDisposable? _statusRetry;
+    private IDisposable? _readingExpiry;
+    private int _retrySeconds = 30;
+    private CancellationTokenSource? _statsRequest;
+    private ServerStatsSummary? CurrentSummary => _remoteStats?.SummaryFor(ServerAddress, MaxStatsAge, DateTimeOffset.Now);
 
     private ServerStatsOrigin _remoteStatsOrigin = ServerStatsOrigin.None;
 
@@ -172,14 +177,18 @@ public partial class MainWindowViewModel
     private string _serverName = ServerDefaults.Name;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ServerBadge))]
     private string _serverAddress = ServerDefaults.Address;
 
+    /// <summary>Only third-party servers supply their own badge. They never set the app icon.</summary>
     [ObservableProperty]
-    private Bitmap? _serverLogo;
-
-    /// <summary>Icon reported by the server itself; falls back to the launcher artwork.</summary>
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ServerBadge))]
     private Bitmap? _serverIcon;
+
+    private bool IsShowTimeServer => string.Equals(
+        SplitAddress(ServerAddress).Host.TrimEnd('.'), ServerDefaults.Address, StringComparison.OrdinalIgnoreCase);
+
+    public Bitmap ServerBadge => !IsShowTimeServer && ServerIcon is { } icon ? icon : Artwork.Logo;
 
     [ObservableProperty]
     private string _serverMotd = string.Empty;
@@ -190,11 +199,72 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private string _serverVersion = string.Empty;
 
+    // null until this address has answered or timed out. A periodic refresh keeps the last result.
     [ObservableProperty]
-    private bool _isServerOnline;
+    [NotifyPropertyChangedFor(nameof(IsServerOnline))]
+    [NotifyPropertyChangedFor(nameof(IsServerOffline))]
+    [NotifyPropertyChangedFor(nameof(IsServerPending))]
+    [NotifyPropertyChangedFor(nameof(OnlineNowLabel))]
+    [NotifyPropertyChangedFor(nameof(ServerTileLine))]
+    private bool? _serverResponded;
+
+    public bool IsServerOnline => ServerResponded == true;
+    public bool IsServerOffline => ServerResponded == false && !IsServerStatusBusy && !HasRecentCount;
+    public bool IsServerPending => !IsServerOnline && !IsServerOffline && !HasRecentCount;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsServerOffline))]
+    [NotifyPropertyChangedFor(nameof(IsServerPending))]
+    [NotifyPropertyChangedFor(nameof(ServerTileLine))]
+    [NotifyPropertyChangedFor(nameof(OnlineNowLabel))]
     private bool _isServerStatusBusy;
+
+    private RecentPlayerCount? _recentCount;
+    public bool HasRecentCount => _recentCount is not null;
+    public string DisplayedOnline => _recentCount?.Online.ToString(CultureInfo.CurrentCulture) ?? ServerOnlineValue;
+    public string DisplayedOnlineCaption => _recentCount is { } reading
+        ? Localize("Server_MeasuredAt", "At {0:HH:mm}", reading.At.ToLocalTime())
+        : ServerOnlineCaption;
+
+    private void RefreshRecentCount()
+    {
+        var now = DateTimeOffset.Now;
+        var latest = IsServerOnline ? null : RecentPlayerCount.Find(ServerAddress, now, _serverHistory, _remoteStats);
+        if (_recentCount == latest) return;
+
+        _readingExpiry?.Dispose();
+        _recentCount = latest;
+        _readingExpiry = latest is null ? null : DispatcherTimer.RunOnce(
+            ExpireRecentCount, latest.At + RecentPlayerCount.Lifetime - now);
+        OnPropertyChanged(nameof(HasRecentCount));
+        OnPropertyChanged(nameof(DisplayedOnline));
+        OnPropertyChanged(nameof(DisplayedOnlineCaption));
+        OnPropertyChanged(nameof(IsServerPending));
+        OnPropertyChanged(nameof(IsServerOffline));
+        OnPropertyChanged(nameof(ServerTileLine));
+        OnPropertyChanged(nameof(OnlineNowLabel));
+    }
+
+    private void ExpireRecentCount()
+    {
+        RefreshRecentCount();
+        // The collector's five-minute cycle need not line up with the launcher's timer.
+        if (!IsServerOnline && !HasRecentCount) _ = RefreshServerStatsAsync();
+    }
+
+    partial void OnServerRespondedChanged(bool? value) => RefreshRecentCount();
+
+    // The regular five-minute timer still owns the chart and the remote collector.
+    // A network hiccup should not leave the status badge stale for that entire interval.
+    private void ScheduleStatusRetry()
+    {
+        _statusRetry = DispatcherTimer.RunOnce(() =>
+        {
+            _statusRetry = null;
+            _ = RefreshServerStatusAsync();
+        }, TimeSpan.FromSeconds(_retrySeconds));
+        _retrySeconds = Math.Min(_retrySeconds * 2, 120);
+    }
 
     /// <summary>Reminder that the server button connects straight to the server.</summary>
     public string ServerJoinHint
@@ -250,9 +320,11 @@ public partial class MainWindowViewModel
     // value. The sentence-shaped properties above stay for tooltips and the status line.
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayedOnline))]
     private string _serverOnlineValue = "—";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayedOnlineCaption))]
     private string _serverOnlineCaption = string.Empty;
 
     [ObservableProperty]
@@ -275,10 +347,10 @@ public partial class MainWindowViewModel
     private string _serverStatsSource = string.Empty;
 
     /// <summary>"Launcher users: 42 today, 180 this week", for the owner, in the developer section.</summary>
-    public string LauncherUsageLabel => _remoteStats?.Launcher is { HasAnything: true } usage
+    public string LauncherUsageLabel => _remoteStats?.HasFreshUsage(MaxStatsAge, DateTimeOffset.Now) == true && _remoteStats.Launcher is { HasAnything: true } usage
         ? Localize(
             "Settings_UsageNumbers",
-            "Launcher users: {0} today · {1} over 7 days · launches today: {2}",
+            "Installations: {0} over 24 hours · {1} over 7 days · launches over 24 hours: {2}",
             usage.UsersToday?.ToString(CultureInfo.CurrentCulture) ?? "—",
             usage.UsersWeek?.ToString(CultureInfo.CurrentCulture) ?? "—",
             usage.LaunchesToday?.ToString(CultureInfo.CurrentCulture) ?? "—")
@@ -350,19 +422,21 @@ public partial class MainWindowViewModel
 
     private static string BucketFormat(MonitoringRange range) => range == MonitoringRange.Week ? "dd.MM HH:mm" : "HH:mm";
 
-    /// <summary>
-    /// Sets up the history store and starts polling. Called once the launcher knows which
-    /// server the selected build points at.
-    /// </summary>
-    private void StartServerMonitoring()
+    internal void WarmUpServerStatus(AppSettings settings)
     {
-        _serverHistory = new ServerHistoryStore(
-            System.IO.Path.Combine(_paths.Root, "server-history.json"));
+        var address = string.IsNullOrWhiteSpace(settings.SelectedInstanceId) || string.IsNullOrWhiteSpace(settings.ServerAddress)
+            ? ServerDefaults.Address
+            : settings.ServerAddress;
+        var (host, port) = SplitAddress(address);
+        _statusProbe.WarmUp(host, port);
+    }
 
-        LoadServerLogo();
+    private void StartServerMonitoring(ServerHistoryStore history)
+    {
+        _serverHistory = history;
         RefreshServerHistory();
 
-        _ = RefreshServerStatusAsync();
+        if (ServerResponded is null) _ = RefreshServerStatusAsync();
         _ = RefreshServerStatsAsync();
 
         _serverTimer?.Stop();
@@ -372,6 +446,8 @@ public partial class MainWindowViewModel
         _serverTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
         _serverTimer.Tick += (_, _) =>
         {
+            RefreshServerHistory();
+            OnPropertyChanged(nameof(LauncherUsageLabel));
             _ = RefreshServerStatusAsync();
             _ = RefreshServerStatsAsync();
         };
@@ -385,14 +461,30 @@ public partial class MainWindowViewModel
     /// </summary>
     private async Task RefreshServerStatsAsync()
     {
-        if (!_stats.IsConfigured)
+        if (!_stats.IsConfigured || _statsRequest != null || IsMovingData)
         {
             return;
         }
 
+        using var request = new CancellationTokenSource();
+        _statsRequest = request;
         try
         {
-            var result = await _stats.LoadAsync();
+            // A fresh observation can be displayed while both network routes are still pending.
+            if (_remoteStats is null && !IsServerOnline)
+            {
+                var cached = await Task.Run(_stats.ReadCache);
+                if (request != _statsRequest || IsMovingData) return;
+                if (RecentPlayerCount.Find(ServerAddress, DateTimeOffset.Now, null, cached) is not null)
+                {
+                    _remoteStats = cached;
+                    _remoteStatsOrigin = ServerStatsOrigin.Cache;
+                    RefreshRecentCount();
+                }
+            }
+
+            var result = await _stats.LoadAsync(request.Token);
+            if (request != _statsRequest) return;
 
             if (result.Snapshot is null)
             {
@@ -409,9 +501,14 @@ public partial class MainWindowViewModel
             RefreshServerHistory();
             OnPropertyChanged(nameof(LauncherUsageLabel));
         }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex)
         {
             AppendConsole($"[stats] {ex.Message}");
+        }
+        finally
+        {
+            if (_statsRequest == request) _statsRequest = null;
         }
     }
 
@@ -432,42 +529,53 @@ public partial class MainWindowViewModel
             return;
         }
 
+        _statsRequest?.Cancel();
+        _statsRequest = null;
         _stats.StatsUrl = url;
         _stats.FallbackUrl = ServerStatsClient.MirrorOf(url, AppSettings.DefaultStatsCollector, AppSettings.SecondMirrorUrl);
         _remoteStats = null;
         _remoteStatsOrigin = ServerStatsOrigin.None;
-
-        _ = RefreshServerStatsAsync();
+        OnPropertyChanged(nameof(LauncherUsageLabel));
+        if (_serverHistory != null)
+        {
+            RefreshServerHistory();
+            _ = RefreshServerStatsAsync();
+        }
     }
 
     [RelayCommand]
     private async Task RefreshServerStatusAsync()
     {
-        if (IsServerStatusBusy || string.IsNullOrWhiteSpace(ServerAddress))
+        if (IsServerStatusBusy || IsMovingData || string.IsNullOrWhiteSpace(ServerAddress))
         {
             return;
         }
 
+        _statusRetry?.Dispose();
+        _statusRetry = null;
         var address = ServerAddress;
+        using var request = new CancellationTokenSource();
+        _statusRequest = request;
 
         try
         {
             IsServerStatusBusy = true;
 
-            // The ping has its own five-second timeout, so a request nobody is waiting
-            // for cannot pile up behind the busy flag for long.
+            // The first request can already be running behind the splash.
             var (host, port) = SplitAddress(address);
-            var status = await ServerPinger.PingAsync(host, port);
+            var status = await _statusProbe.PingAsync(host, port, request.Token);
+            if (_statusRequest != request || !string.Equals(ServerAddress, address, StringComparison.OrdinalIgnoreCase) || IsMovingData) return;
 
             if (status is null)
             {
-                IsServerOnline = false;
-                ServerMotd = Localize("Server_Offline", "The server did not respond");
+                ServerResponded = false;
+                ServerMotd = Localize("Server_Offline", "Direct check failed. Retrying automatically.");
                 ServerPlayers = string.Empty;
                 ServerVersion = string.Empty;
-                ServerIcon = ServerLogo;
+                ServerIcon = null;
                 ServerOnlineValue = "—";
-                ServerOnlineCaption = Localize("Server_Offline", "The server did not respond");
+                ServerOnlineCaption = Localize("Server_OfflineTag", "No data");
+                ScheduleStatusRetry();
 
                 // Deliberately not recorded as "0 online": a failed ping means the server
                 // was unreachable *from here*, and a chart cannot tell that apart from a
@@ -476,17 +584,31 @@ public partial class MainWindowViewModel
                 return;
             }
 
-            IsServerOnline = true;
+            _retrySeconds = 30;
             ServerMotd = status.Motd;
-            ServerPlayers = Localize("Server_Players", "Players: {0} / {1}", status.Online, status.Max);
+            ServerPlayers = !status.HasOnline ? "—" : Localize("Server_Players", "Players: {0} / {1}", status.Online, status.Max);
             ServerVersion = status.VersionName ?? string.Empty;
-            ServerOnlineValue = status.Online.ToString(CultureInfo.CurrentCulture);
+            ServerOnlineValue = status.HasOnline ? status.Online.ToString(CultureInfo.CurrentCulture) : "—";
             ServerOnlineCaption = Localize("Server_TileOnlineOf", "of {0} slots", status.Max);
-            ServerIcon = status.Favicon is { Length: > 0 }
-                ? CreateBitmap(status.Favicon) ?? ServerLogo
-                : ServerLogo;
+            ServerResponded = true;
+            ServerIcon = !IsShowTimeServer && status.Favicon is { Length: > 0 }
+                ? CreateBitmap(status.Favicon)
+                : null;
 
-            _serverHistory?.Add(address, status.Online);
+            if (status.HasOnline && _serverHistory is { } history)
+            {
+                // A switch can start the next ping while the previous file is being written.
+                await _historyWrites.WaitAsync();
+                try
+                {
+                    await Task.Run(() => history.Add(address, status.Online));
+                }
+                finally
+                {
+                    _historyWrites.Release();
+                }
+                if (_statusRequest != request || IsMovingData) return;
+            }
             RefreshServerHistory();
         }
         catch (Exception ex)
@@ -495,7 +617,11 @@ public partial class MainWindowViewModel
         }
         finally
         {
-            IsServerStatusBusy = false;
+            if (_statusRequest == request)
+            {
+                _statusRequest = null;
+                IsServerStatusBusy = false;
+            }
         }
     }
 
@@ -506,6 +632,7 @@ public partial class MainWindowViewModel
     /// </summary>
     private void RefreshServerHistory()
     {
+        RefreshRecentCount();
         ServerChartBars.Clear();
 
         var window = RangeWindow(MonitoringRange);
@@ -591,7 +718,7 @@ public partial class MainWindowViewModel
     /// </summary>
     private ServerStatsRange? UsableRemoteRange(DateTimeOffset now)
     {
-        if (_remoteStats is null || !_remoteStats.IsFresh(MaxStatsAge, now))
+        if (_remoteStats is null || !_remoteStats.Matches(ServerAddress) || !_remoteStats.IsFresh(MaxStatsAge, now))
         {
             return null;
         }
@@ -608,7 +735,7 @@ public partial class MainWindowViewModel
     /// </summary>
     private void ApplyStatsSummary()
     {
-        var summary = _remoteStats?.Summary;
+        var summary = CurrentSummary;
 
         if (summary is null || !summary.HasAnything)
         {
@@ -719,7 +846,19 @@ public partial class MainWindowViewModel
             return;
         }
 
+        _statusRetry?.Dispose();
+        _statusRetry = null;
+        _retrySeconds = 30;
+        _statusRequest?.Cancel();
+        _statusRequest = null;
+        IsServerStatusBusy = false;
+        ServerResponded = null;
+        RefreshRecentCount();
+        ServerOnlineValue = "—";
+        ServerPlayers = ServerVersion = ServerMotd = ServerOnlineCaption = string.Empty;
+        ServerIcon = null;
         OnPropertyChanged(nameof(ServerJoinHint));
+        if (_serverTimer is null) return;
         RefreshServerHistory();
         _ = RefreshServerStatusAsync();
     }
@@ -734,25 +873,6 @@ public partial class MainWindowViewModel
         catch (Exception)
         {
             return null;
-        }
-    }
-
-    /// <summary>
-    /// Loads Assets/server-logo.png when it exists. A missing file simply leaves the
-    /// placeholder in place, so the build never depends on an artwork asset.
-    /// </summary>
-    private void LoadServerLogo()
-    {
-        try
-        {
-            var uri = new Uri("avares://STlauncher.App/Assets/server-logo.png");
-            using var stream = Avalonia.Platform.AssetLoader.Open(uri);
-            ServerLogo = new Bitmap(stream);
-            ServerIcon ??= ServerLogo;
-        }
-        catch (Exception)
-        {
-            ServerLogo = null;
         }
     }
 }

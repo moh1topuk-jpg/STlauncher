@@ -1,22 +1,22 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Turns Assets/server-logo.png into the application icon.
+    Turns Assets/app.png into the application icon.
 
 .DESCRIPTION
     Windows executables need an .ico. This script converts the launcher artwork into
     Assets/app.ico and makes sure the project references it, so the built exe carries
     the logo as well as the window.
 
-    The window icon is loaded straight from the PNG at runtime, so the logo shows up
-    even without running this script. Run it to also brand the .exe file itself.
+    Keep the Windows binary and installer in sync with the package PNG used on Linux.
+    The running application also ships its separate, non-seasonal icon.
 
 .EXAMPLE
     .\scripts\make-app-icon.ps1
 #>
 [CmdletBinding()]
 param(
-    [string]$Source = (Join-Path (Split-Path $PSScriptRoot -Parent) 'src\STlauncher.App\Assets\server-logo.png')
+    [string]$Source = (Join-Path (Split-Path $PSScriptRoot -Parent) 'src\STlauncher.App\Assets\app.png')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,49 +33,52 @@ $target = Join-Path $assets 'app.ico'
 $bitmap = [System.Drawing.Image]::FromFile($Source)
 
 try {
-    # An .ico file is a small header plus PNG or BMP frames; a single 256x256 frame is
-    # enough here and keeps the script dependency-free.
-    $size = 256
-    $square = New-Object System.Drawing.Bitmap $size, $size
-    $graphics = [System.Drawing.Graphics]::FromImage($square)
+    # Store actual PNG frames for tray, taskbar and Explorer. ICONDIR uses zero for 256.
+    $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
+    $frames = foreach ($size in $sizes) {
+        $square = [System.Drawing.Bitmap]::new($size, $size)
+        $png = [System.IO.MemoryStream]::new()
+        try {
+            $graphics = [System.Drawing.Graphics]::FromImage($square)
+            try {
+                $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+                $graphics.DrawImage($bitmap, 0, 0, $size, $size)
+            }
+            finally {
+                $graphics.Dispose()
+            }
+            $square.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+            [PSCustomObject]@{ Size = $size; Bytes = $png.ToArray() }
+        }
+        finally {
+            $png.Dispose()
+            $square.Dispose()
+        }
+    }
 
+    $writer = [System.IO.BinaryWriter]::new([System.IO.File]::Create($target))
     try {
-        $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $graphics.DrawImage($bitmap, 0, 0, $size, $size)
+        $writer.Write([UInt16]0)
+        $writer.Write([UInt16]1)
+        $writer.Write([UInt16]$frames.Count)
+        $offset = 6 + 16 * $frames.Count
+        foreach ($frame in $frames) {
+            $writer.Write([Byte]($frame.Size % 256))
+            $writer.Write([Byte]($frame.Size % 256))
+            $writer.Write([UInt16]0)
+            $writer.Write([UInt16]1)
+            $writer.Write([UInt16]32)
+            $writer.Write([UInt32]$frame.Bytes.Length)
+            $writer.Write([UInt32]$offset)
+            $offset += $frame.Bytes.Length
+        }
+        foreach ($frame in $frames) {
+            $writer.Write([byte[]]$frame.Bytes)
+        }
     }
     finally {
-        $graphics.Dispose()
-    }
-
-    $pngStream = New-Object System.IO.MemoryStream
-    $square.Save($pngStream, [System.Drawing.Imaging.ImageFormat]::Png)
-    $pngBytes = $pngStream.ToArray()
-    $pngStream.Dispose()
-    $square.Dispose()
-
-    $file = [System.IO.File]::Create($target)
-
-    try {
-        $writer = New-Object System.IO.BinaryWriter $file
-
-        # ICONDIR
-        $writer.Write([UInt16]0)     # reserved
-        $writer.Write([UInt16]1)     # type: icon
-        $writer.Write([UInt16]1)     # image count
-
-        # ICONDIRENTRY: width and height 0 mean 256
-        $writer.Write([Byte]0)
-        $writer.Write([Byte]0)
-        $writer.Write([Byte]0)
-        $writer.Write([Byte]0)
-        $writer.Write([UInt16]1)     # colour planes
-        $writer.Write([UInt16]32)    # bits per pixel
-        $writer.Write([UInt32]$pngBytes.Length)
-        $writer.Write([UInt32]22)    # offset of the image data
-        $writer.Write($pngBytes)
-    }
-    finally {
-        $file.Dispose()
+        $writer.Dispose()
     }
 }
 finally {

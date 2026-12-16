@@ -132,7 +132,7 @@ public sealed partial class UpdateService
         }
     }
 
-    public async Task<UpdateStatus> CheckAsync(CancellationToken cancellationToken = default)
+    public async Task<UpdateStatus> CheckAsync(CancellationToken cancellationToken = default, bool compareAll = false)
     {
         if (_manager is null || !_manager.IsInstalled)
         {
@@ -158,6 +158,7 @@ public sealed partial class UpdateService
 
             var failures = new List<(string, NetworkFailure)>();
             Exception? last = null;
+            UpdateStatus? best = null;
 
             foreach (var (source, feedUrl) in Candidates())
             {
@@ -178,6 +179,11 @@ public sealed partial class UpdateService
                         .WaitAsync(SourceTimeout, cancellationToken)
                         .ConfigureAwait(false);
 
+                    // An available mirror can lag the release. Never let an empty answer hide a newer one.
+                    if (best is not null && (update is null || (_pending is not null &&
+                        update.TargetFullRelease.Version.CompareTo(_pending.TargetFullRelease.Version) <= 0)))
+                        continue;
+
                     _manager = manager;
                     _managerSource = source;
                     _pending = update;
@@ -190,12 +196,13 @@ public sealed partial class UpdateService
 
                     LastFailures = failures;
 
-                    return new UpdateStatus(
+                    best = new UpdateStatus(
                         true,
                         update is not null,
                         CurrentVersion,
                         update?.TargetFullRelease?.Version?.ToString(),
                         source);
+                    if (update is not null && !compareAll) break;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -211,6 +218,7 @@ public sealed partial class UpdateService
             }
 
             LastFailures = failures;
+            if (best is not null) return best;
             LastError = last is null ? new NetworkFailure(NetworkFailureKind.Unknown, "no update source") : NetworkFailures.Classify(last);
             throw last ?? new InvalidOperationException("No update source is configured.");
         }

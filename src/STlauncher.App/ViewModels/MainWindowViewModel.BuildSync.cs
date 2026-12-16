@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -100,6 +101,7 @@ public partial class MainWindowViewModel
         if (isNew)
         {
             CatalogBuildSync.Apply(instance!, build, isNew: true);
+            instance!.RequiredCatalogItems = build.Items.Where(id => _loadedCatalog?.FindItem(id)?.Required != false).ToList();
             _instances.Save(instance!);
             AppendConsole($"[builds] created '{instance!.Name}' from the catalog");
             return instance;
@@ -145,7 +147,7 @@ public partial class MainWindowViewModel
     /// </summary>
     private Task StartBuildSyncAsync(Instance? instance)
     {
-        if (instance is null || _loadedCatalog is null)
+        if (instance is null || _loadedCatalog is null || IsMovingData || IsRestoringBackup)
         {
             return Task.CompletedTask;
         }
@@ -178,7 +180,7 @@ public partial class MainWindowViewModel
             // A build with nothing of the player's in it yet is filled without asking: that
             // is the first install, and there is nothing to lose. Anything else changes what
             // they have, so it is offered rather than made.
-            if (pendingBuild is null && instance.InstalledMods.Count == 0)
+            if (pendingBuild is null && instance.InstalledMods.Count == 0 && !CatalogBatch.KeepAcceptedVersion(instance, false))
             {
                 var downloaded = await ApplyBuildSyncPlanAsync(instance, plan);
                 ReportSyncOutcome(instance, downloaded);
@@ -274,6 +276,8 @@ public partial class MainWindowViewModel
             ServerAddress = instance.ServerAddress,
             CatalogBuildId = instance.CatalogBuildId,
             MaxMemoryMb = instance.MaxMemoryMb,
+            ExternalGameDirectory = instance.ExternalGameDirectory,
+            InstalledMods = instance.InstalledMods.ToList(),
             EnabledCatalogItems = instance.EnabledCatalogItems.ToList()
         };
 
@@ -355,13 +359,11 @@ public partial class MainWindowViewModel
         var instance = _pendingSyncInstance;
         var build = _pendingCatalogBuild;
 
-        if (instance is null)
+        if (instance is null || IsBusy || IsMovingData || IsRestoringBackup || IsBuildSyncBusy)
         {
             return;
         }
 
-        instance.DeclinedCatalogOffer = null;
-        instance.CatalogHeld = false;
         ClearPendingBuildSync();
         _buildSync = ApplyOfferedBuildSyncAsync(instance, build);
         await _buildSync;
@@ -374,25 +376,14 @@ public partial class MainWindowViewModel
             IsBuildSyncBusy = true;
             Status = Localize("Builds_SyncBusy", "Updating the build from the catalog…");
 
+            var before = BuildSnapshot.Of(instance);
+            var preview = build is null ? instance : PreviewCatalogBuild(instance, build);
+            var downloaded = await ApplyBuildSyncPlanAsync(instance, PlanBuildSync(preview), build, accept: true);
             if (build is not null)
             {
-                var before = BuildSnapshot.Of(instance);
-                var changes = CatalogBuildSync.Apply(instance, build);
-                _instances.Save(instance);
-                AppendConsole($"[builds] '{instance.Name}' updated from the catalog");
-
-                if (changes.Any)
-                {
-                    AnnounceBuildChanges(instance.Name, BuildChangeNotice.Between(before, BuildSnapshot.Of(instance), CatalogItemName));
-                }
-
-                if (IsSelectedBuild(instance))
-                {
-                    await ApplyBuildToEditorAsync(build);
-                }
+                AnnounceBuildChanges(instance.Name, BuildChangeNotice.Between(before, BuildSnapshot.Of(instance), CatalogItemName));
+                if (IsSelectedBuild(instance)) await ApplyBuildToEditorAsync(build);
             }
-
-            var downloaded = await ApplyBuildSyncPlanAsync(instance, PlanBuildSync(instance));
             ReportSyncOutcome(instance, downloaded);
         }
         catch (Exception ex)
@@ -480,7 +471,7 @@ public partial class MainWindowViewModel
     /// </summary>
     private async Task InstallCatalogBuildAsync(string? buildId)
     {
-        if (IsBuildImportBusy)
+        if (IsBuildImportBusy || IsMovingData || IsRestoringBackup || IsBusy)
         {
             return;
         }
@@ -534,18 +525,15 @@ public partial class MainWindowViewModel
             var isNew = instance is null;
 
             if (isNew)
-            {
-                instance = _instances.Create(UniqueInstanceName(build.Name));
-                _allInstances.Add(instance);
+                instance = _instances.Draft(UniqueInstanceName(build.Name));
 
-                // Asked for explicitly, so it is wanted again.
+            var preview = PreviewCatalogBuild(instance!, build);
+            await ApplyBuildSyncPlanAsync(instance!, PlanBuildSync(preview), build, accept: true, isNew: isNew);
+            if (isNew)
+            {
+                _allInstances.Add(instance!);
                 _dismissedBuildIds.Remove(build.Id);
             }
-
-            // Asked for by hand: the catalog's files are wanted again, even after a restore.
-            instance!.CatalogHeld = false;
-            CatalogBuildSync.Apply(instance!, build, isNew);
-            _instances.Save(instance!);
 
             ApplyBuildFilter();
             SelectedInstance = Instances.FirstOrDefault(i =>
@@ -565,7 +553,6 @@ public partial class MainWindowViewModel
             }
 
             Status = Localize("Builds_ImportInstalling", "Installing build mods…");
-            await EnsureBuildItemsInstalledAsync(instance!);
 
             RefreshBackups();
             RefreshMods();
@@ -604,6 +591,7 @@ public partial class MainWindowViewModel
                 if (version is null)
                 {
                     versionMissing = true;
+                    SelectedVersion = null;
                 }
                 else
                 {
@@ -682,6 +670,8 @@ public partial class MainWindowViewModel
 
             if (item is null)
             {
+                if (_loadedCatalog is not null && instance.CatalogBuildId is not null)
+                    throw new InvalidDataException($"Catalog item missing: {id}");
                 continue;
             }
 
@@ -691,7 +681,7 @@ public partial class MainWindowViewModel
 
             var fileExists = record is not null &&
                              System.IO.File.Exists(System.IO.Path.Combine(
-                                 ModManager.ModsDirectory(directory),
+                                 directory, record.Folder ?? "mods",
                                  record.FileName));
 
             var action = CatalogSyncDecision.Decide(item, record, fileExists);
@@ -721,179 +711,111 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>Carries a plan out: removes what left the catalog, downloads what it lists.</summary>
-    private async Task<int> ApplyBuildSyncPlanAsync(Instance instance, BuildSyncPlan plan)
+    private async Task<int> ApplyBuildSyncPlanAsync(Instance instance, BuildSyncPlan plan,
+        CatalogBuild? definition = null, bool accept = false, bool isNew = false)
     {
-        // A note nobody showed belongs to an earlier sync, not to this one.
         _syncRendererNote = null;
+        if (!plan.Any && !accept) return 0;
+        if (IsMovingData || IsRestoringBackup) throw new IOException("Another file operation is running.");
+        if (!isNew) await MaybeBackupAsync(BackupTrigger.BeforeModChange, instance);
 
-        if (!plan.Any)
-        {
-            AppendConsole($"[build] {instance.EnabledCatalogItems.Count} item(s) checked, nothing to do");
-            return 0;
-        }
-
-        // Backups are scoped to the build that is open, so only back up when the sync is
-        // touching that one.
-        if (IsSelectedBuild(instance))
-        {
-            await MaybeBackupAsync(BackupTrigger.BeforeModChange);
-        }
-
-        // The instance is the authority here, not the editor: the startup sync runs for
-        // the recommended build even when the player has another one selected.
         var directory = _instances.GameDirectory(instance);
-        var gameVersion = instance.VersionId;
-        var loader = instance.Loader;
-
-        foreach (var record in plan.Removed)
-        {
-            DeleteInstalledFile(instance, record);
-        }
-
-        // A pinned version moved in the catalog: that is an update the player should
-        // hear about, unlike a plain re-download of a missing file.
-        if (plan.Updated.Count > 0 && !string.IsNullOrWhiteSpace(instance.CatalogBuildId))
-        {
-            AnnounceBuildUpdates(instance.Name, plan.Updated);
-        }
-
-        if (plan.Pending.Count == 0)
-        {
-            return 0;
-        }
-
-        AppendConsole($"--- Build: {plan.Pending.Count} mod(s) to install ---");
+        var next = definition is null ? instance : PreviewCatalogBuild(instance, definition);
+        using var batch = new CatalogBatch(directory);
         BeginSyncOnlyStages();
-
-        var downloadedCount = 0;
         var index = 0;
-
-        foreach (var item in plan.Pending)
+        var active = true;
+        var progress = new Progress<string>(name =>
         {
-            index++;
-            Status = Localize("Builds_SyncItem", "Build: {0} ({1}/{2})", item.Name, index, plan.Pending.Count);
-            ReportSyncProgress(index, plan.Pending.Count, item.Name);
+            if (active) ReportSyncProgress(++index, plan.Pending.Count, name);
+        });
+        try
+        {
+            await batch.PrepareAsync(_catalogInstaller, plan.Pending, directory, next.VersionId, next.Loader, progress);
+        }
+        catch
+        {
+            Mark(_stageMods, LaunchStageState.Failed);
+            throw;
+        }
+        finally { active = false; }
 
-            var result = await _catalogInstaller.InstallAsync(item, directory, gameVersion, loader);
-
-            AppendConsole($"[build] {item.Name}: {result.Message}");
-
-            if (!result.Success || result.Path is null)
+        var records = instance.InstalledMods.ToList();
+        var removed = new List<string>();
+        void Remove(InstalledModRecord old)
+        {
+            if (!records.Remove(old)) return;
+            if (string.IsNullOrWhiteSpace(old.FileName) || Path.GetFileName(old.FileName) != old.FileName)
+                throw new InvalidDataException(old.FileName);
+            var relative = Path.Combine(old.Folder ?? "mods", old.FileName);
+            if (Directory.Exists(Path.Combine(directory, relative))) throw new InvalidDataException(relative);
+            removed.Add(relative);
+        }
+        foreach (var old in plan.Removed) Remove(old);
+        foreach (var file in batch.Ready)
+        {
+            var item = file.Item;
+            foreach (var old in records.Where(m =>
+                (m.Source == ModSource.Catalog && string.Equals(m.Id, item.Id, StringComparison.OrdinalIgnoreCase)) ||
+                string.Equals(Path.Combine(m.Folder ?? "mods", m.FileName), file.RelativePath, StringComparison.OrdinalIgnoreCase)).ToList())
+                Remove(old);
+            records.Add(new InstalledModRecord
             {
-                continue;
-            }
-
-            var fileName = System.IO.Path.GetFileName(result.Path);
-
-            ReplaceInstalledFile(instance, item.Id, fileName);
-            ReplaceOtherVersions(instance, fileName);
-            RecordInstalledMod(instance, new InstalledModRecord
-            {
-                FileName = fileName,
-                Source = ModSource.Catalog,
-                Id = item.Id,
-                Name = item.Name,
-                IconUrl = item.IconUrl,
-                Required = item.Required,
-                Version = result.Version
+                FileName = Path.GetFileName(file.RelativePath), Folder = Path.GetDirectoryName(file.RelativePath),
+                Source = ModSource.Catalog, Id = item.Id, Name = item.Name, IconUrl = item.IconUrl,
+                Required = item.Required, Version = file.Version
             });
-
-            // A renderer from the catalog next to the one "Ускорение" added would crash
-            // the game: the switch's own is switched off and the status line says so.
-            StepBoostRendererAside(instance, directory, item, fileName);
-
-            // Only files that actually came down the wire are counted: a verified file
-            // reported as "downloaded" is how a no-op sync looked like a full reinstall.
-            if (result.Downloaded)
-            {
-                downloadedCount++;
-            }
         }
 
+        var previousRequired = instance.RequiredCatalogItems;
+        var previous = (instance.VersionId, instance.Loader, instance.LoaderVersion, instance.ServerName, instance.ServerAddress,
+            instance.CatalogBuildId, instance.EnabledCatalogItems, instance.MaxMemoryMb, instance.InstalledMods,
+            instance.CatalogHeld, instance.DeclinedCatalogOffer);
+        batch.Commit(removed, () =>
+        {
+            try
+            {
+                if (definition is not null) CatalogBuildSync.Apply(instance, definition, isNew);
+                if (accept)
+                {
+                    instance.CatalogHeld = false;
+                    instance.DeclinedCatalogOffer = null;
+                }
+                if (definition != null || !CatalogBatch.KeepAcceptedVersion(instance, false))
+                    instance.RequiredCatalogItems = records.Where(m => m.Source == ModSource.Catalog && m.Required &&
+                        m.Id != null).Select(m => m.Id!).ToList();
+                instance.InstalledMods = records;
+                _instances.Save(instance);
+            }
+            catch
+            {
+                instance.RequiredCatalogItems = previousRequired;
+                (instance.VersionId, instance.Loader, instance.LoaderVersion, instance.ServerName, instance.ServerAddress,
+                    instance.CatalogBuildId, instance.EnabledCatalogItems, instance.MaxMemoryMb, instance.InstalledMods,
+                    instance.CatalogHeld, instance.DeclinedCatalogOffer) = previous;
+                throw;
+            }
+        });
+
+        foreach (var warning in batch.Warnings) AppendConsole($"[build] {warning}");
+        foreach (var file in batch.Ready.Where(f => f.Item.Type == CatalogItemType.Mod))
+        {
+            var name = Path.GetFileName(file.RelativePath);
+            ReplaceOtherVersions(instance, name);
+            StepBoostRendererAside(instance, directory, file.Item, name);
+        }
+        var updated = batch.Ready.Where(f => plan.Updated.Contains(f.Item.Name)).Select(f => f.Item.Name).ToList();
+        if (updated.Count > 0) AnnounceBuildUpdates(instance.Name, updated);
         Mark(_stageMods, LaunchStageState.Done, Localize("Launch_Done", "done"));
-        return downloadedCount;
+        return batch.Ready.Count(f => f.Downloaded);
     }
 
-    /// <summary>Plan and apply in one go, for the paths where the player asked for the sync.</summary>
     private Task<int> EnsureBuildItemsInstalledAsync(Instance instance)
-        => instance is null ? Task.FromResult(0) : ApplyBuildSyncPlanAsync(instance, PlanBuildSync(instance));
+        => ApplyBuildSyncPlanAsync(instance, PlanBuildSync(instance));
 
     private bool IsSelectedBuild(Instance instance)
         => string.Equals(instance.Id, SelectedInstance?.Id, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Deletes a recorded file and forgets it.</summary>
-    private void DeleteInstalledFile(Instance instance, InstalledModRecord record)
-    {
-        try
-        {
-            var path = System.IO.Path.Combine(
-                ModManager.ModsDirectory(_instances.GameDirectory(instance)),
-                record.FileName);
-
-            if (System.IO.File.Exists(path))
-            {
-                System.IO.File.Delete(path);
-                AppendConsole($"[build] removed {record.FileName}");
-            }
-        }
-        catch (Exception ex)
-        {
-            AppendConsole($"[build] could not remove {record.FileName}: {ex.Message}");
-        }
-
-        instance.InstalledMods.Remove(record);
-        _instances.Save(instance);
-    }
-
-    /// <summary>
-    /// Removes the file previously installed for a project when a different one replaced it.
-    /// </summary>
-    private void ReplaceInstalledFile(Instance instance, string? projectId, string newFileName)
-    {
-        if (string.IsNullOrWhiteSpace(projectId))
-        {
-            return;
-        }
-
-        var stale = instance.InstalledMods
-            .Where(m => string.Equals(m.Id, projectId, StringComparison.OrdinalIgnoreCase))
-            .Where(m => !string.Equals(m.FileName, newFileName, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        if (stale.Count == 0)
-        {
-            return;
-        }
-
-        var directory = ModManager.ModsDirectory(_instances.GameDirectory(instance));
-
-        foreach (var record in stale)
-        {
-            try
-            {
-                var path = System.IO.Path.Combine(directory, record.FileName);
-
-                if (System.IO.File.Exists(path))
-                {
-                    System.IO.File.Delete(path);
-                    AppendConsole($"[build] removed outdated {record.FileName}");
-                }
-
-                instance.InstalledMods.Remove(record);
-            }
-            catch (Exception ex)
-            {
-                AppendConsole($"[build] could not remove {record.FileName}: {ex.Message}");
-            }
-        }
-
-        _instances.Save(instance);
-    }
-
-    /// <summary>
-    /// Keeps build names distinct: adding the same recommended build twice should not
-    /// produce two entries that read identically in the list.
-    /// </summary>
     private string UniqueInstanceName(string baseName)
     {
         var taken = new HashSet<string>(

@@ -39,7 +39,22 @@ public static class DataDirectoryMover
         CancellationToken cancellationToken = default)
         => Task.Run(() => Move(from, to, progress, cancellationToken), cancellationToken);
 
+    // Keep both copies until the launcher can resolve the new root.
+    public static Task<DataMoveResult> RelocateAsync(string from, string to, IProgress<string>? progress = null)
+        => Task.Run(() => Relocate(from, to, DataLocation.DefaultRoot, DataLocation.Write, progress));
+
+    public static DataMoveResult Relocate(string from, string to, string defaultRoot, Action<string?> setRoot,
+        IProgress<string>? progress = null)
+    {
+        var reset = DataLocation.IsSame(to, defaultRoot);
+        return MoveCore(from, to, progress, default, reset, () => setRoot(reset ? null : to));
+    }
+
     public static DataMoveResult Move(string from, string to, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+        => MoveCore(from, to, progress, cancellationToken, false, null);
+
+    private static DataMoveResult MoveCore(string from, string to, IProgress<string>? progress,
+        CancellationToken cancellationToken, bool returningHome, Action? commit)
     {
         if (!Directory.Exists(from))
         {
@@ -60,7 +75,9 @@ public static class DataDirectoryMover
 
         // A folder with something already in it is somebody else's: refusing beats
         // merging two launchers' files into one.
-        if (Directory.EnumerateFileSystemEntries(to).Any())
+        if (Directory.EnumerateFileSystemEntries(to).Any(entry =>
+                !returningHome || (!StaysBehind.Contains(Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase)
+                    && !Skipped.Contains(Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase))))
         {
             throw new InvalidOperationException("The new folder must be empty.");
         }
@@ -95,6 +112,7 @@ public static class DataDirectoryMover
         }
 
         // Only now is the old folder expendable.
+        commit?.Invoke();
         var notRemoved = new List<string>();
 
         foreach (var entry in entries)

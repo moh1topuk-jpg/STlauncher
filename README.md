@@ -103,7 +103,7 @@ src/STlauncher.App/      интерфейс на Avalonia (MVVM), обновле
 tests/                   тесты ядра (xUnit)
 tools/STlauncher.Cli/    консольная утилита для отладки без интерфейса
 workers/                 Cloudflare Workers: статистика онлайна и зеркало обновлений
-scripts/make-app-icon.ps1  иконка .exe из логотипа (Assets/server-logo.png)
+scripts/make-app-icon.ps1  иконка .exe из логотипа сборки (Assets/app.png)
 catalog.json             каталог сервера: рекомендуемая сборка, моды, адреса сервисов
 ```
 

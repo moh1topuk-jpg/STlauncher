@@ -107,6 +107,7 @@ public partial class MainWindowViewModel
             _modDetailsWork = work;
 
             var read = await work;
+            await YieldToFrame();
 
             if (run != _modDetailsRun)
             {
@@ -123,7 +124,7 @@ public partial class MainWindowViewModel
         }
 
         // Titles changed what "by name" means and what the search box matches.
-        ApplyModsSort();
+        ApplyModsSort(rebuildRows: false);
         ApplyModsFilter();
 
         static void Apply(InstalledModItem item, CachedModDisplay entry)
@@ -272,7 +273,7 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>Reorders the list in place, moving only the rows that are out of position.</summary>
-    private void ApplyModsSort()
+    private void ApplyModsSort(bool rebuildRows = true)
     {
         var byName = StringComparer.CurrentCultureIgnoreCase;
 
@@ -286,6 +287,7 @@ public partial class MainWindowViewModel
 
         for (var i = 0; i < ordered.Count; i++)
         {
+            if (ReferenceEquals(InstalledMods[i], ordered[i])) continue;
             var current = InstalledMods.IndexOf(ordered[i]);
 
             if (current != i)
@@ -294,7 +296,7 @@ public partial class MainWindowViewModel
             }
         }
 
-        RebuildModRows();
+        if (rebuildRows) RebuildModRows();
     }
 
     // ===================== Several at once =====================

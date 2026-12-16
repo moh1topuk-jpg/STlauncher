@@ -12,11 +12,9 @@ STlauncher — лаунчер Minecraft для сервера mc.showtime.su с 
 **Анонимная статистика запусков.** Раз за запуск лаунчер отправляет на сборщик
 статистики владельца сервера (Cloudflare Worker) следующее:
 
-- случайный идентификатор установки (создаётся при первом запуске, ни с чем не связан);
-- версию лаунчера, язык интерфейса и версию ОС;
+- случайный идентификатор установки (создаётся при первом запуске);
+- версию лаунчера, язык интерфейса и семейство ОС;
 - как прошла проверка обновлений (например, «успешно через зеркало»);
-- сколько раз интерфейс лаунчера зависал за последнюю неделю — только число; сами отчёты
-  о зависаниях остаются на компьютере;
 - если игра закрылась с ошибкой — отдельное сообщение о падении (см. ниже).
 
 **Сообщение о падении игры** содержит ровно это:
@@ -43,10 +41,9 @@ STlauncher — лаунчер Minecraft для сервера mc.showtime.su с 
 в явном виде, история игры.
 
 Статистика нужна владельцу сервера, чтобы видеть, сколько людей пользуются лаунчером,
-доходят ли до них обновления и что ломается. Данные хранятся в агрегированном виде
-(счётчики за день и неделю) и не продаются и не передаются третьим лицам.
+доходят ли до них обновления и что ломается. Cloudflare Analytics Engine хранит отдельные события с идентификатором установки. Сборщик версии 0.7.2 публикует счётчики за последние 24 часа и 7 дней и группирует падения без идентификаторов установок. Эта правка вступает в силу после обновления сборщика. В предыдущей версии в общий ответ также попадали последние события с первыми шестью символами идентификатора.
 
-**Как отключить:** Настройки → «Анонимная статистика запусков». После этого лаунчер
+**Как отключить:** Настройки → «Приватность» → «Анонимная статистика запусков». После этого лаунчер
 не отправляет ничего из перечисленного.
 
 **Сборка, которой вы поделились коротким кодом.** Когда вы нажимаете «Поделиться» у
@@ -63,7 +60,7 @@ STlauncher — лаунчер Minecraft для сервера mc.showtime.su с 
 **Отчёт, который вы отправили админу.** Только когда вы сами нажимаете «Отправить админу»
 и затем «Отправить», лаунчер отправляет отчёт двумя путями. Первый — архив в Telegram
 владельца сервера: логи лаунчера и игры, отчёт о падении, отчёты о зависаниях, список
-модов сборки, настройки лаунчера, сведения о компьютере, ваш ник и ваш комментарий.
+модов сборки, выбранные параметры запуска без файла settings.json и ID установки, сведения о компьютере, ваш ник и ваш комментарий.
 Второй — то же самое одним текстом на сервер лаунчера, чтобы разработчик нашёл причину;
 перед отправкой из текста убираются путь к вашей папке пользователя, имя пользователя
 Windows, токены и идентификаторы аккаунта и чужие IP-адреса. Ник остаётся. Этот текст
@@ -74,7 +71,7 @@ Windows, токены и идентификаторы аккаунта и чуж
 Если вы указали свой Telegram, он уходит вместе с отчётом обоими путями, чтобы администратор мог
 вам ответить. Поле необязательное; ник запоминается только на вашем компьютере, для следующего отчёта.
 
-**Проверка «Почему лагает?».** Кнопка в настройках и на странице сервера измеряет, как
+**Проверка «Почему лагает?».** Кнопка в разделе «Диагностика» настроек и на странице сервера измеряет, как
 быстро отвечают сервер Showtime (обычный запрос статуса Minecraft), сервер лаунчера,
 зеркала обновлений, Modrinth и CurseForge через зеркало, и сколько ищется адрес сервера.
 Это обычные запросы к этим узлам; результаты остаются на экране и никуда не отправляются.
@@ -95,14 +92,14 @@ Windows, токены и идентификаторы аккаунта и чуж
 | GitHub и зеркало на Cloudflare | Обновления лаунчера и каталог сервера | Версия лаунчера |
 | Mojang, TLauncher, ely.by, mc-heads.net, minotar.net | Показать скин по нику | Ник, который вы ввели |
 | mc.showtime.su | Онлайн сервера на главном экране | Обычный запрос статуса Minecraft |
-| Discord (локально, через приложение Discord на вашем компьютере) | Статус «Играет на Showtime» | Название сервера; включается отдельно в настройках |
+| Discord (локально, через приложение Discord на вашем компьютере) | Статус «Играет на Showtime» | Статус лаунчера, сборка, версия и публичный сервер. В новых установках выключено по умолчанию |
 
 Лаунчер не запрашивает данные аккаунта Microsoft/Mojang и не хранит пароли.
 
 ## Что хранится на вашем компьютере
 
 Настройки, ник, сборки, моды, миры, логи и кэш скинов лежат в папке данных лаунчера
-(по умолчанию `%APPDATA%\STlauncher`; папку можно перенести в настройках). Лог лаунчера
+(по умолчанию `%APPDATA%\STlauncher`; папку можно перенести через «Настройки» → «Хранилище»). Лог лаунчера
 (`logs/launcher.log`) никуда не отправляется автоматически — только если вы сами
 решите его прислать.
 
@@ -139,11 +136,9 @@ network and why.
 **Anonymous usage statistics.** Once per start the launcher sends the following to the
 server owner's statistics collector (a Cloudflare Worker):
 
-- a random install identifier, generated on first start and linked to nothing else;
-- launcher version, interface language and OS version;
+- a random install identifier, generated on first start and reused for subsequent events;
+- launcher version, interface language and OS family;
 - how the update check went (for example "ok via mirror");
-- how many times the launcher's interface froze over the last week: the number only; the
-  freeze reports themselves stay on the computer;
 - if the game crashed: a separate crash message (see below).
 
 **The crash message** carries exactly this:
@@ -169,8 +164,7 @@ signature that does not look like a class name with a mod id.
 **Never sent:** nickname, passwords, files, paths on disk, folder contents, play history.
 
 The statistics let the server owner see how many people use the launcher, whether
-updates reach them and what breaks. The data is kept in aggregated form (daily and
-weekly counters) and is neither sold nor shared with third parties.
+updates reach them and what breaks. Cloudflare Analytics Engine stores individual events keyed by installation ID. Once deployed, the 0.7.2 collector returns rolling 24-hour and seven-day counts and grouped crashes without installation IDs. Earlier collectors also returned recent events with six-character ID prefixes.
 
 **Opting out:** Settings → "Anonymous launch statistics". After that the launcher sends
 nothing listed above.
@@ -189,7 +183,7 @@ and waits for your consent. If you would rather not use the server, the build's 
 **A report you sent to the admin.** Only when you press "Send to the admin" and then
 "Send" does the launcher send a report, two ways. First, a zip to the server owner's
 Telegram: launcher and game logs, the crash report, freeze reports, the build's mod list,
-launcher settings, what the computer is, your nickname and your comment. Second, the same
+selected settings without settings.json or an installation ID, what the computer is, your nickname and your comment. Second, the same
 as one text to the launcher's server, so the developer can find the cause; before it is
 sent, the path of your user folder, your Windows user name, tokens and account ids, and
 other people's IP addresses are taken out of it. The nickname stays. That text is kept on
@@ -220,7 +214,7 @@ they see your IP address:
 | GitHub and a Cloudflare mirror | Launcher updates and the server catalog | Launcher version |
 | Mojang, TLauncher, ely.by, mc-heads.net, minotar.net | Show the skin for a nickname | The nickname you typed |
 | mc.showtime.su | Server status on the main screen | A regular Minecraft status ping |
-| Discord (locally, through the Discord app on your computer) | "Playing on Showtime" status | Server name; enabled separately in settings |
+| Discord (locally, through the Discord app on your computer) | "Playing on Showtime" status | Launcher status, build, version and public server. Off by default for new installations |
 
 The launcher never asks for Microsoft/Mojang account credentials and stores no passwords.
 

@@ -126,6 +126,36 @@ public partial class App
         }
     }
 
+    // Short stalls are visible well before the watchdog threshold. One local
+    // diagnostic line, with no file names, identities or extra network requests.
+    private static void MeasureStartupGaps(Window window, MainWindowViewModel viewModel)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        long previous = 0, longest = 0, at = 0;
+        var probe = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(32) };
+        probe.Tick += (_, _) =>
+        {
+            var now = watch.ElapsedMilliseconds;
+            if (!window.IsVisible || window.WindowState == WindowState.Minimized)
+            {
+                probe.Stop();
+                return;
+            }
+
+            if (now - previous > longest)
+            {
+                longest = now - previous;
+                at = previous;
+            }
+            previous = now;
+            if (now < 10000) return;
+
+            probe.Stop();
+            viewModel.Note($"[startup] UI timer: longest interval {longest} ms at {at} ms (target 32 ms)");
+        };
+        probe.Start();
+    }
+
     /// <summary>
     /// Starts the freeze watchdog and follows this start until the main window is usable.
     /// </summary>
@@ -142,7 +172,11 @@ public partial class App
 
         // From the first frame on: before that there is no interface to be frozen, and a
         // start that never gets here is the other mechanism's business.
-        window.Opened += (_, _) => watchdog.Start();
+        window.Opened += (_, _) =>
+        {
+            watchdog.Start();
+            MeasureStartupGaps(window, viewModel);
+        };
 
         // After the exit begins nobody answers pings any more, and stopping a server can
         // take most of a minute. That is not a freeze.

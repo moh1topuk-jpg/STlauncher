@@ -231,7 +231,7 @@ public partial class MainWindowViewModel
             return;
         }
 
-        _ = _usage.ReportAsync(_stats.StatsUrl, _installId, _updates.CurrentVersion ?? "dev", Language, updateOutcome, RecentFreezeCount());
+        _ = _usage.ReportAsync(_stats.StatsUrl, _installId, _updates.CurrentVersion ?? "dev", Language, updateOutcome);
     }
 
     /// <summary>"ok:mirror" / "fail:GitHub=Blocked;mirror=Timeout", short enough for a blob.</summary>
@@ -421,7 +421,13 @@ public partial class MainWindowViewModel
     private void FinishEditingNickname()
     {
         Username = Username.Trim();
+        if (!Core.Auth.OfflineAuth.IsValidUsername(Username))
+        {
+            Status = Localize("Status_InvalidNickname", "Nickname: 3-16 characters, letters, digits and underscore");
+            return;
+        }
         IsEditingNickname = false;
+        PersistSettings();
     }
 
     /// <summary>Splits a raw argument string, ignoring extra whitespace.</summary>
@@ -751,10 +757,18 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private Task CreateBackupNowAsync() => CreateBackupAsync(SelectedInstance);
 
-    private async Task CreateBackupAsync(Instance? instance)
+    private bool IsBackupWriting { get; set; }
+
+    private async Task CreateBackupAsync(Instance? instance, bool required = false)
     {
+        if (IsMovingData || IsRestoringBackup || IsBackupWriting)
+        {
+            if (required) throw new InvalidOperationException("Backup unavailable during another file operation.");
+            return;
+        }
         try
         {
+            IsBackupWriting = true;
             if (instance is null)
             {
                 return;
@@ -774,6 +788,11 @@ public partial class MainWindowViewModel
         {
             BackupStatus = Localize("Backup_Failed", "Backup failed: {0}", ex.Message);
             AppendConsole($"[backup] failed: {ex}");
+            if (required) throw new System.IO.IOException(BackupStatus, ex);
+        }
+        finally
+        {
+            IsBackupWriting = false;
         }
     }
 
@@ -831,7 +850,7 @@ public partial class MainWindowViewModel
             return false;
         }
 
-        await CreateBackupAsync(instance);
+        await CreateBackupAsync(instance, required: true);
         return true;
     }
 

@@ -5,7 +5,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core.Plugins;
 using System.Linq;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using STlauncher.App.Services;
@@ -60,6 +59,9 @@ public partial class App : Application
             _services.GetRequiredService<LocalizationService>().Apply(settings.Language);
 
             var viewModel = _services.GetRequiredService<MainWindowViewModel>();
+            viewModel.WarmUpServerStatus(settings);
+            viewModel.LoadSeason(settings.SeasonalLook, settings.SeasonGreetingClosed);
+            viewModel.WarmUpLocalData(settings.SelectedInstanceId);
             viewModel.WatchCdnFallback(_services.GetRequiredService<STlauncher.Core.Http.CdnFallback>());
 
             var window = new MainWindow { DataContext = viewModel };
@@ -68,37 +70,6 @@ public partial class App : Application
             // gets ready. Subscribed before the other exit handlers on purpose: the
             // watchdog must be off before the exit starts taking its time.
             WatchHealth(desktop, window, viewModel, _services.GetRequiredService<STlauncher.Core.LauncherPaths>().Root);
-
-            // The window icon follows the server artwork: the launcher PNG when present,
-            // otherwise the icon the server reports.
-            // Made off the interface thread: turning the picture into an icon means encoding
-            // it, and for the thousand-pixel launcher logo that took four tenths of a
-            // second - of every start, in the middle of the splash, with the window frozen.
-            var iconRequest = 0;
-
-            viewModel.PropertyChanged += async (_, e) =>
-            {
-                if (e.PropertyName == nameof(MainWindowViewModel.ServerIcon) &&
-                    viewModel.ServerIcon is { } icon)
-                {
-                    var request = ++iconRequest;
-
-                    try
-                    {
-                        var windowIcon = await System.Threading.Tasks.Task.Run(() => new WindowIcon(icon));
-
-                        // The newest picture wins: the server's own may arrive while the logo is still being made.
-                        if (request == iconRequest)
-                        {
-                            window.Icon = windowIcon;
-                        }
-                    }
-                    catch (Exception)
-                    {
-                        // The window keeps the icon it has.
-                    }
-                }
-            };
 
             // The game process is independent of the launcher, so hiding or closing the
             // window never terminates Minecraft.
@@ -194,7 +165,8 @@ public partial class App : Application
                 return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
             };
 
-            window.Opened += (_, _) => SafeInitialize(viewModel);
+            window.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => SafeInitialize(viewModel), Avalonia.Threading.DispatcherPriority.Background);
 
             if (Program.SmokeRun)
             {
@@ -242,11 +214,11 @@ public partial class App : Application
     {
         var tray = new TrayIcon
         {
-            Icon = window.Icon,
             ToolTipText = "STlauncher",
             IsVisible = false
         };
 
+        tray.Bind(TrayIcon.IconProperty, window.GetObservable(Window.IconProperty));
         tray.Clicked += (_, _) => viewModel.ShowFromTray();
 
         TrayIcon.SetIcons(this, new TrayIcons { tray });

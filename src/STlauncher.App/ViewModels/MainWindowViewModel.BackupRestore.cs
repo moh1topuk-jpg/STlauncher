@@ -78,17 +78,43 @@ public partial class MainWindowViewModel
     public ObservableCollection<BackupItem> Backups { get; } = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditData))]
     private bool _isRestoringBackup;
 
     public bool HasBackups => Backups.Count > 0;
 
+    private int _backupListRevision;
+    private bool _backupsRequested;
+
+    public void EnsureBackupsLoaded()
+    {
+        if (!_backupsRequested) RefreshBackups();
+    }
+
     public void RefreshBackups()
     {
+        _backupsRequested = true;
+        _ = LoadBackupListAsync(BackupsDirectory, ++_backupListRevision);
+    }
+
+    private async Task LoadBackupListAsync(string directory, int revision)
+    {
+        System.Collections.Generic.IReadOnlyList<BackupInfo> list;
+        try
+        {
+            list = await Task.Run(() => _backups.List(directory));
+        }
+        catch (Exception ex)
+        {
+            if (revision != _backupListRevision) return;
+            _backupsRequested = false;
+            Status = Localize("Backup_Unreadable", "cannot be read: {0}", ex.Message);
+            return;
+        }
+
+        if (revision != _backupListRevision || directory != BackupsDirectory) return;
         Backups.Clear();
-
-        var definitionsByPath = new System.Collections.Generic.Dictionary<string, Instance?>();
-
-        foreach (var info in _backups.List(BackupsDirectory))
+        foreach (var info in list)
         {
             var instance = info.InstanceId is null
                 ? null
@@ -158,7 +184,7 @@ public partial class MainWindowViewModel
     /// </summary>
     public async Task RestoreBackupAsync(BackupItem item, RestoreScope scope)
     {
-        if (IsRestoringBackup || IsGameRunning || IsBusy)
+        if (_settingsHeld || IsRestoringBackup || IsMovingData || IsBackupWriting || IsGameRunning || IsBusy || IsBuildSyncBusy || IsModsBusy || IsBuildImportBusy)
         {
             BackupStatus = Localize("Backup_RestoreBusy", "Wait for the game and the launcher to finish first");
             return;
@@ -182,18 +208,33 @@ public partial class MainWindowViewModel
             await _backups.CreateAsync(directory, BackupsDirectory, target.Id, target);
 
             BackupStatus = Localize("Backup_Restoring", "Restoring \"{0}\"…", target.Name);
+            var snapshot = scope == RestoreScope.Everything ? _backups.ReadDefinition(item.Info.Path) : null;
             await _backups.RestoreAsync(item.Info.Path, directory, scope);
 
             if (scope == RestoreScope.Everything)
             {
                 // The mods folder changed under the records; re-read what is there.
+                if (snapshot is not null)
+                {
+                    target.InstalledMods = snapshot.InstalledMods.ToList();
+                    target.VersionId = snapshot.VersionId;
+                    target.Loader = snapshot.Loader;
+                    target.LoaderVersion = snapshot.LoaderVersion;
+                    target.ProfileVersionId = snapshot.ProfileVersionId;
+                    target.EnabledCatalogItems = snapshot.EnabledCatalogItems.ToList();
+                    target.RequiredCatalogItems = snapshot.RequiredCatalogItems.ToList();
+                    target.CatalogBuildId = snapshot.CatalogBuildId;
+                    target.CatalogHeld = true;
+                    target.DeclinedCatalogOffer = null;
+                }
                 target.InstalledMods.RemoveAll(m =>
-                    !System.IO.File.Exists(System.IO.Path.Combine(directory, "mods", m.FileName)));
+                    !m.Required && !System.IO.File.Exists(System.IO.Path.Combine(directory, m.Folder ?? "mods", m.FileName)));
                 _instances.Save(target);
             }
 
             if (string.Equals(target.Id, SelectedInstance?.Id, StringComparison.OrdinalIgnoreCase))
             {
+                if (snapshot is not null) OnSelectedInstanceChanged(target);
                 RefreshMods();
             }
 
@@ -223,7 +264,7 @@ public partial class MainWindowViewModel
     /// </summary>
     public async Task RestoreBackupAsNewBuildAsync(BackupItem item)
     {
-        if (IsRestoringBackup || IsGameRunning || IsBusy)
+        if (_settingsHeld || IsRestoringBackup || IsMovingData || IsBackupWriting || IsGameRunning || IsBusy || IsBuildSyncBusy || IsModsBusy || IsBuildImportBusy)
         {
             BackupStatus = Localize("Backup_RestoreBusy", "Wait for the game and the launcher to finish first");
             return;
@@ -235,7 +276,7 @@ public partial class MainWindowViewModel
 
             var definition = _backups.ReadDefinition(item.Info.Path);
             var baseName = definition?.Name is { Length: > 0 } name ? name : item.BuildName;
-            var instance = _instances.Create(UniqueInstanceName(Localize("Backup_NewBuildName", "{0} (from backup {1})", baseName, item.DateLabel)));
+            var instance = _instances.Draft(UniqueInstanceName(Localize("Backup_NewBuildName", "{0} (from backup {1})", baseName, item.DateLabel)));
 
             if (definition is not null)
             {
@@ -260,11 +301,10 @@ public partial class MainWindowViewModel
                 instance.EnabledCatalogItems = new System.Collections.Generic.List<string>();
             }
 
-            _instances.Save(instance);
-
             BackupStatus = Localize("Backup_Restoring", "Restoring \"{0}\"…", instance.Name);
             await _backups.RestoreAsync(item.Info.Path, _instances.GameDirectory(instance), RestoreScope.Everything);
 
+            _instances.Save(instance);
             _allInstances.Add(instance);
             ApplyBuildFilter();
             SelectedInstance = Instances.FirstOrDefault(i => i.Id == instance.Id);
@@ -291,6 +331,7 @@ public partial class MainWindowViewModel
     {
         if (_backups.Delete(item.Info.Path))
         {
+            _backupListRevision++;
             Backups.Remove(item);
             OnPropertyChanged(nameof(HasBackups));
             BackupStatus = Localize("Backup_Deleted", "Backup from {0} deleted", item.DateLabel);

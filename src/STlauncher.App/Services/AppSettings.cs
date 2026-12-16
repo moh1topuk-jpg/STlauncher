@@ -138,7 +138,7 @@ public sealed class AppSettings
     public string? InstallId { get; set; }
 
     /// <summary>"Playing Showtime" in Discord while the game runs.</summary>
-    public bool DiscordPresence { get; set; } = true;
+    public bool DiscordPresence { get; set; }
 
     /// <summary>The player's Telegram from the last support report, so it need not be typed again. Sent only with a report.</summary>
     public string ReportTelegram { get; set; } = string.Empty;

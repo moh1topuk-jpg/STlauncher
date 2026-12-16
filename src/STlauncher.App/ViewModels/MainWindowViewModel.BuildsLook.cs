@@ -81,5 +81,5 @@ public partial class MainWindowViewModel
 
     /// <summary>The "boost is on" chip leads to where the boost is switched: the settings page.</summary>
     [RelayCommand]
-    private void OpenBoostSettings() => Section = ShellSection.Settings;
+    private void OpenBoostSettings() => OpenSettingFromSearch(Localize("Boost_Title", "Speed-up"));
 }

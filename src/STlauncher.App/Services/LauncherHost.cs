@@ -62,7 +62,7 @@ public static class LauncherHost
 
             // Modrinth's API expects a descriptive agent identifying the app and a contact.
             client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                "STlauncher/0.2 (+https://github.com/moh1topuk-jpg/STlauncher)");
+                "STlauncher/0.7.2 (+https://github.com/moh1topuk-jpg/STlauncher)");
 
             return client;
         });

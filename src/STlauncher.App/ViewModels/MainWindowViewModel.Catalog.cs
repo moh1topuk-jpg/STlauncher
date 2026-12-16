@@ -77,7 +77,7 @@ public partial class MainWindowViewModel
             IsCatalogBusy = true;
             CatalogStatus = Localize("Catalog_Loading", "Loading catalog…");
 
-            var result = await _catalog.LoadAsync();
+            var result = await Task.Run(() => _catalog.LoadAsync());
 
             CatalogBuilds.Clear();
 
@@ -221,7 +221,7 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private void RefreshMods() => RefreshModList(PackRefresh.Now);
 
-    private void RefreshModList(PackRefresh packs)
+    private void RefreshModList(PackRefresh packs, BuildInventory? inventory = null)
     {
         if (_deferModRefresh)
         {
@@ -231,22 +231,26 @@ public partial class MainWindowViewModel
 
         try
         {
-            // Listed once: the same list tells which records have lost their file and
-            // fills the page. It used to be read from disk twice for every rebuild.
-            var listed = _mods.ListMods(InstanceDirectory);
+            inventory ??= new BuildInventory(_mods, InstanceDirectory);
+            var records = new Dictionary<string, InstalledModRecord>(StringComparer.OrdinalIgnoreCase);
+            if (SelectedInstance is { } build)
+            {
+                if (inventory.RemoveMissing(build.InstalledMods) > 0)
+                    _instances.Save(build);
 
-            ReconcileInstalledMods(listed);
+                foreach (var record in build.InstalledMods)
+                    if (string.Equals(record.Folder ?? ModManager.ModsFolderName, ModManager.ModsFolderName,
+                        StringComparison.OrdinalIgnoreCase))
+                        records.TryAdd(record.FileName, record);
+            }
 
             InstalledMods.Clear();
             _modsListedFor = SelectedInstance;
 
             // Packs and shaders live on their own tabs now; this list is jars only.
-            foreach (var mod in listed)
+            foreach (var mod in inventory.Mods)
             {
-                var record = SelectedInstance?.InstalledMods.FirstOrDefault(m =>
-                    string.Equals(m.FileName, mod.FileName, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(m.Folder ?? ModManager.ModsFolderName, mod.Folder, StringComparison.OrdinalIgnoreCase));
-
+                records.TryGetValue(mod.FileName, out var record);
                 var item = new InstalledModItem(mod, record) { Added = mod.CreatedUtc != default ? mod.CreatedUtc : ModFileStamp(mod.Path) };
                 RestoreKnownUpdate(item);
                 item.IsNew = _freshModFiles.Contains(mod.FileName);
@@ -254,7 +258,7 @@ public partial class MainWindowViewModel
                 InstalledMods.Add(item);
             }
 
-            ApplyModsSort();
+            ApplyModsSort(rebuildRows: false);
             RaiseModSelection();
 
             var mods = InstalledMods.Where(m => m.IsMod).ToList();
@@ -268,14 +272,8 @@ public partial class MainWindowViewModel
 
             if (SelectedInstance is { } current)
             {
-                var changed = current.DetectedModCount != mods.Count;
                 current.DetectedModCount = mods.Count;
                 _modFileCounts[current.Id] = mods.Count;
-
-                if (changed)
-                {
-                    RefreshBuildListItem(current);
-                }
             }
 
             OnPropertyChanged(nameof(BuildModCount));
@@ -289,13 +287,13 @@ public partial class MainWindowViewModel
                     break;
 
                 case PackRefresh.Background:
-                    RefreshPacksInBackground();
+                    RefreshPacksInBackground(inventory.Shaders);
                     break;
 
                 default:
                     // Which shader loader is in the build is read off the mods; the packs
                     // themselves have not moved.
-                    RefreshShaders();
+                    RefreshShaders(inventory.Shaders);
                     OnPropertyChanged(nameof(ModsTabLabel));
                     break;
             }

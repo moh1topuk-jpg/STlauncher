@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -111,27 +112,36 @@ public partial class MainWindowViewModel
     public static string SourceName(ModSource source) => source == ModSource.CurseForge ? "CurseForge" : "Modrinth";
 
     /// <summary>The categories of the source on screen; both at once show Modrinth's, which is the longer list.</summary>
-    private Task<IReadOnlyList<ModCategory>> LoadSourceCategoriesAsync()
+    private Task<IReadOnlyList<ModCategory>> LoadSourceCategoriesAsync(CancellationToken token)
         => EffectiveSource == BrowserSource.CurseForge
-            ? _curseForge.GetCategoriesAsync(BrowserKind)
-            : _modrinth.GetCategoriesAsync(BrowserKind);
+            ? _curseForge.GetCategoriesAsync(BrowserKind, token)
+            : _modrinth.GetCategoriesAsync(BrowserKind, token);
 
     /// <summary>
     /// One page from the source on screen. With both, each is asked for the same page and
     /// the two are merged; if one of them fails the other's page is still shown, because
     /// half a catalog beats an error.
     /// </summary>
-    private async Task<ModSearchPage> SearchSourcesAsync(string? category, int offset)
+    private async Task<ModSearchPage> SearchSourcesAsync(string query, string? category, int offset, CancellationToken token)
     {
-        Task<ModSearchPage> Ask(IModSource source) => source.SearchAsync(
-            ModSearchQuery,
-            SelectedVersion!.Id,
-            SelectedLoader,
-            category,
-            SelectedModSort?.Value ?? "relevance",
-            BrowserPageSize,
-            offset,
-            projectType: BrowserKind);
+        var merged = EffectiveSource == BrowserSource.All;
+        async Task<ModSearchPage> Ask(IModSource source)
+        {
+            // Let one source finish even if its partner stalls. The outer timeout
+            // is reserved for cancelling or superseding the whole search.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            if (merged) deadline.CancelAfter(TimeSpan.FromSeconds(6));
+            return await source.SearchAsync(
+                query,
+                SelectedVersion!.Id,
+                SelectedLoader,
+                category,
+                SelectedModSort?.Value ?? "relevance",
+                BrowserPageSize,
+                offset,
+                cancellationToken: deadline.Token,
+                projectType: BrowserKind);
+        }
 
         switch (EffectiveSource)
         {
@@ -166,6 +176,7 @@ public partial class MainWindowViewModel
                     AppendConsole($"[curseforge] search failed: {ex.Message}");
                 }
 
+                token.ThrowIfCancellationRequested();
                 if (first is null && second is null)
                 {
                     throw failure!;

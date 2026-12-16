@@ -65,7 +65,14 @@ public sealed class ServerStatsClient
         return mirrorRoot.TrimEnd('/') + "/stats/" + statsUrl[collectorRoot.Length..].TrimStart('/');
     }
 
-    public string CachePath => Path.Combine(_paths.Meta, CacheFileName);
+    public string CachePath
+    {
+        get
+        {
+            var key = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(StatsUrl ?? ""));
+            return Path.Combine(_paths.Meta, $"server-stats-{Convert.ToHexString(key)[..24]}.json");
+        }
+    }
 
     public bool IsConfigured => IsHttpUrl(StatsUrl);
 
@@ -76,6 +83,7 @@ public sealed class ServerStatsClient
             return new ServerStatsResult(null, ServerStatsOrigin.None, null);
         }
 
+        var path = CachePath;
         string? error = null;
 
         foreach (var url in new[] { StatsUrl!, FallbackUrl })
@@ -95,8 +103,16 @@ public sealed class ServerStatsClient
                 var json = await _http.GetStringAsync(url!, timeout.Token).ConfigureAwait(false);
                 var snapshot = ServerStatsSnapshot.Parse(json);
 
-                Directory.CreateDirectory(_paths.Meta);
-                AtomicFile.WriteAllText(CachePath, json);
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    Directory.CreateDirectory(_paths.Meta);
+                    AtomicFile.WriteAllText(path, json);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger?.LogWarning(ex, "Cannot cache server stats.");
+                }
 
                 return new ServerStatsResult(snapshot, ServerStatsOrigin.Remote, null);
             }
@@ -109,18 +125,21 @@ public sealed class ServerStatsClient
 
         // Offline, or the collector is down: yesterday's numbers beat an empty page, and
         // the caller can tell the difference from the origin.
-        var cached = ReadCache();
+        cancellationToken.ThrowIfCancellationRequested();
+        var cached = ReadCache(path);
 
         return cached is not null
             ? new ServerStatsResult(cached, ServerStatsOrigin.Cache, error)
             : new ServerStatsResult(null, ServerStatsOrigin.None, error);
     }
 
-    public ServerStatsSnapshot? ReadCache()
+    public ServerStatsSnapshot? ReadCache() => ReadCache(CachePath);
+
+    private ServerStatsSnapshot? ReadCache(string path)
     {
         try
         {
-            return File.Exists(CachePath) ? ServerStatsSnapshot.Parse(File.ReadAllText(CachePath)) : null;
+            return File.Exists(path) ? ServerStatsSnapshot.Parse(File.ReadAllText(path)) : null;
         }
         catch (Exception ex)
         {

@@ -9,7 +9,7 @@ namespace STlauncher.App.Views.Pages;
 
 /// <summary>
 /// The catalog of the builds page. The view model decides what is found and installed;
-/// the view keeps what is only about the screen: where "back" leads in words, the picked
+/// the view keeps what is only about the screen: the picked
 /// row opening beside the list, and what gives way in a narrow window.
 /// </summary>
 public partial class BuildCatalogView : UserControl
@@ -21,9 +21,6 @@ public partial class BuildCatalogView : UserControl
     private double _offeredWidth;
 
     private MainWindowViewModel? _viewModel;
-
-    /// <summary>The tab the catalog was opened from: the back button names it.</summary>
-    private BuildTab _openedFrom = BuildTab.Mods;
 
     public BuildCatalogView()
     {
@@ -41,7 +38,6 @@ public partial class BuildCatalogView : UserControl
             if (_viewModel is not null)
             {
                 _viewModel.PropertyChanged += OnViewModelPropertyChanged;
-                TrackTab(_viewModel.BuildTab);
                 ArrangePanes();
             }
         };
@@ -56,10 +52,6 @@ public partial class BuildCatalogView : UserControl
 
         switch (e.PropertyName)
         {
-            case nameof(MainWindowViewModel.BuildTab):
-                TrackTab(_viewModel.BuildTab);
-                break;
-
             // Another mod opened in the details starts from the top: what "Add" will bring
             // is written there, and the panel would otherwise stay where the last mod was left.
             case nameof(MainWindowViewModel.OpenedProject):
@@ -74,29 +66,6 @@ public partial class BuildCatalogView : UserControl
                 ArrangePanes();
                 break;
         }
-    }
-
-    /// <summary>"To the build's mods", "to the build's shaders": the way back says where it leads.</summary>
-    private void TrackTab(BuildTab tab)
-    {
-        if (tab is not BuildTab.Catalog and not BuildTab.Settings)
-        {
-            _openedFrom = tab;
-            return;
-        }
-
-        if (tab != BuildTab.Catalog || this.FindControl<TextBlock>("BackLabel") is not { } label)
-        {
-            return;
-        }
-
-        label.Text = _openedFrom switch
-        {
-            BuildTab.Mods => MainWindowViewModel.Localize("Catalog_BackMods", "To the build's mods"),
-            BuildTab.ResourcePacks => MainWindowViewModel.Localize("Catalog_BackPacks", "To the build's resource packs"),
-            BuildTab.Shaders => MainWindowViewModel.Localize("Catalog_BackShaders", "To the build's shaders"),
-            _ => MainWindowViewModel.Localize("Catalog_Back", "To the build")
-        };
     }
 
     /// <summary>

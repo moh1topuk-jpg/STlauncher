@@ -65,7 +65,7 @@
     <x:String x:Key="Builds_Translate">Перевод</x:String>
     <x:String x:Key="Builds_ShowOriginal">Оригинал</x:String>
     <x:String x:Key="Builds_TranslateFailed">Перевод сейчас недоступен</x:String>
-    <x:String x:Key="Builds_SearchHint">Поиск по названию или версии</x:String>
+    <x:String x:Key="Builds_SearchHint">Название или версия</x:String>
     <x:String x:Key="Builds_Play">Играть</x:String>
     <x:String x:Key="Builds_NeverPlayed">ещё не запускалась</x:String>
     <x:String x:Key="Builds_LastPlayed">Запуск: {0}</x:String>
@@ -126,7 +126,11 @@
     <x:String x:Key="Server_More">Здесь позже появятся мониторинг и ссылки на сообщества.</x:String>
     <x:String x:Key="Server_Refresh">Обновить</x:String>
     <x:String x:Key="Server_Players">Игроков: {0} / {1}</x:String>
-    <x:String x:Key="Server_Offline">Сервер не ответил</x:String>
+    <x:String x:Key="Server_CheckingOnline">Проверяем онлайн…</x:String>
+    <x:String x:Key="Home_LastOnline">{0} онлайн в {1:HH:mm}</x:String>
+    <x:String x:Key="Server_MeasuredAt">В {0:HH:mm}</x:String>
+    <x:String x:Key="Server_LastReading">Последний замер</x:String>
+    <x:String x:Key="Server_Offline">Прямой запрос не прошёл. Повторим автоматически.</x:String>
     <x:String x:Key="Server_Monitoring">Онлайн сервера</x:String>
     <x:String x:Key="Server_MonitoringHint">Данные собирает сам лаунчер: замер онлайна раз в пять минут, пока окно открыто.</x:String>
     <x:String x:Key="Server_Average">Средний онлайн: {0:F0}</x:String>
@@ -182,7 +186,7 @@
 
     <!-- Console -->
     <x:String x:Key="Console_Clear">Очистить</x:String>
-    <x:String x:Key="Console_Empty">Пусто</x:String>
+    <x:String x:Key="Console_Empty">После запуска игры здесь появятся сообщения и ошибки.</x:String>
     <x:String x:Key="Console_OpenLog">Открыть лог-файл</x:String>
 
     <!-- Settings -->
@@ -197,19 +201,19 @@
     <x:String x:Key="Settings_Memory">Память, МБ (мин – макс)</x:String>
     <x:String x:Key="Settings_Max">Максимум</x:String>
     <x:String x:Key="Settings_Min">Минимум</x:String>
-    <x:String x:Key="Settings_ExtraArgs">Дополнительные аргументы Minecraft</x:String>
-    <x:String x:Key="Settings_ExtraArgsHint">Передаются в игру после стандартных аргументов. Оставьте пустым, если не уверены.</x:String>
-    <x:String x:Key="Settings_ForceUpdate">Принудительно обновить игру при следующем запуске</x:String>
+    <x:String x:Key="Settings_ExtraArgs">Аргументы запуска Minecraft</x:String>
+    <x:String x:Key="Settings_ExtraArgsHint">Передаются игре после стандартных аргументов. Если не уверены, оставьте поле пустым.</x:String>
+    <x:String x:Key="Settings_ForceUpdate">Заново скачать файлы игры при следующем запуске</x:String>
     <x:String x:Key="Settings_JavaAuto">Автоматически</x:String>
     <x:String x:Key="Settings_Language">Язык интерфейса</x:String>
-    <x:String x:Key="Settings_Versions">Показывать версии</x:String>
+    <x:String x:Key="Settings_Versions">Дополнительные версии Minecraft</x:String>
     <x:String x:Key="Settings_VersionsRelease">Старые релизы (до 1.5.2)</x:String>
     <x:String x:Key="Settings_VersionsSnapshot">Снапшоты</x:String>
     <x:String x:Key="Settings_VersionsOld">Старые релизы (до 1.5.2)</x:String>
     <x:String x:Key="Settings_VersionsBeta">Бета</x:String>
     <x:String x:Key="Settings_VersionsAlpha">Альфа</x:String>
     <x:String x:Key="Settings_DevConsole">Консоль разработчика</x:String>
-    <x:String x:Key="Settings_DevConsoleHint">Показывает раздел с техническим логом. По умолчанию выключена.</x:String>
+    <x:String x:Key="Settings_DevConsoleHint">Открывает журнал запуска и раздел «Разработчикам» с настройками Java и обновлений.</x:String>
     <x:String x:Key="Settings_AfterLaunch">После запуска Minecraft</x:String>
     <x:String x:Key="AfterLaunch_Keep">Оставить открытым</x:String>
     <x:String x:Key="AfterLaunch_Hide">Свернуть в трей</x:String>
@@ -224,8 +228,8 @@
     <x:String x:Key="Settings_BackupsSize">Лимит размера, МБ</x:String>
     <x:String x:Key="Settings_BackupNow">Сделать бэкап сейчас</x:String>
     <x:String x:Key="Settings_BackupsFolder">Папка бэкапов</x:String>
-    <x:String x:Key="Settings_Advanced">Для разработчиков</x:String>
-    <x:String x:Key="Settings_AdvancedHint">Технические параметры. Раздел появляется, когда включена консоль разработчика.</x:String>
+    <x:String x:Key="Settings_Advanced">Разработчикам</x:String>
+    <x:String x:Key="Settings_AdvancedHint">Настройки Java и обновления лаунчера</x:String>
     <x:String x:Key="Settings_Catalog">Каталог контента</x:String>
     <x:String x:Key="Settings_CatalogHint">URL, локальный путь или file:/// URI. Пусто — будет использован catalog.json рядом с settings.json.</x:String>
     <x:String x:Key="Settings_Updates">Обновления</x:String>
@@ -368,6 +372,14 @@
     <x:String x:Key="Skin_SourceAuto">Авто</x:String>
     <x:String x:Key="Skin_NoneAt">В {0} скина для этого ника нет</x:String>
     <x:String x:Key="Skin_NotFound">Скин для этого ника не найден ни в Mojang, ни в TLauncher, ни на ely.by</x:String>
+    <x:String x:Key="Skin_Searching">Ищем скин…</x:String>
+    <x:String x:Key="Skin_Reload">Обновить скин</x:String>
+    <x:String x:Key="Skin_UseNickname">Брать скин по нику</x:String>
+    <x:String x:Key="Catalog_Searching">Загружаем каталог…</x:String>
+    <x:String x:Key="Catalog_Timeout">Каталог не ответил вовремя. Повтори поиск.</x:String>
+    <x:String x:Key="Catalog_Unavailable">Не удалось загрузить каталог. Проверь подключение и повтори поиск.</x:String>
+    <x:String x:Key="Catalog_RetrySearch">Повторить</x:String>
+    <x:String x:Key="Catalog_CachedPage">Показаны сохранённые результаты</x:String>
     <x:String x:Key="Skin_FromCache">Скин из последней удачной проверки</x:String>
     <x:String x:Key="Skin_From">Скин: {0}</x:String>
     <x:String x:Key="WhatsNew_Title">Что нового в {0}</x:String>
@@ -399,9 +411,9 @@
     <x:String x:Key="Game_SkinTap">нажмите — 3D</x:String>
     <x:String x:Key="Settings_AnimatedBackground">Живой фон на главном экране</x:String>
     <x:String x:Key="Settings_SeasonalLook">Праздничное оформление</x:String>
-    <x:String x:Key="Settings_SeasonalLookSub">Главный экран сам наряжается по сезону: на Хэллоуин - тыквы и летучие мыши, зимой - снег, шапка и снеговик. Потом всё возвращается.</x:String>
+    <x:String x:Key="Settings_SeasonalLookSub">На главном экране зимой появляется снег, а на Хэллоуин — тыквы и летучие мыши.</x:String>
     <x:String x:Key="Settings_AnimationFps">Плавность анимации персонажа</x:String>
-    <x:String x:Key="Settings_AnimationFpsSub">«Как монитор» рисует каждый кадр экрана (60, 144 Гц и выше): плавнее всего, но нагружает процессор, пока окно лаунчера открыто. На слабом ПК выберите 60 или 30 кадров в секунду.</x:String>
+    <x:String x:Key="Settings_AnimationFpsSub">«Как монитор» синхронизирует анимацию с частотой экрана. Чтобы снизить нагрузку на процессор, выберите 30 или 60 кадров в секунду.</x:String>
     <x:String x:Key="Settings_AnimationFpsDisplay">Как монитор</x:String>
     <x:String x:Key="Game_PickBuild">Выбрать сборку</x:String>
     <x:String x:Key="Game_ViewSkin">Посмотреть скин</x:String>
@@ -413,7 +425,7 @@
     <x:String x:Key="Game_StateSynced">Моды сверены с каталогом</x:String>
     <x:String x:Key="Game_StateOwn">Своя сборка — каталог её не трогает</x:String>
     <x:String x:Key="Game_OnlineNow">{0} онлайн на {1}</x:String>
-    <x:String x:Key="Game_ServerQuiet">{0} не отвечает</x:String>
+    <x:String x:Key="Game_ServerQuiet">Нет данных об онлайне на {0}</x:String>
     <x:String x:Key="Time_Today">сегодня в {0:HH:mm}</x:String>
     <x:String x:Key="Time_Yesterday">вчера в {0:HH:mm}</x:String>
     <x:String x:Key="Server_ChartDay">Онлайн за 24 часа</x:String>
@@ -429,7 +441,7 @@
     <x:String x:Key="Game_NicknameDone">Готово</x:String>
     <x:String x:Key="Game_RemoveCurrentNickname">Убрать текущий из списка</x:String>
     <x:String x:Key="Server_Online">онлайн</x:String>
-    <x:String x:Key="Server_OfflineTag">не отвечает</x:String>
+    <x:String x:Key="Server_OfflineTag">нет данных</x:String>
     <x:String x:Key="Server_TileOnline">Сейчас</x:String>
     <x:String x:Key="Server_TileOnlineOf">из {0} мест</x:String>
     <x:String x:Key="Server_TileAverageWeek">За неделю</x:String>
@@ -448,6 +460,7 @@
     <x:String x:Key="Server_ChartEmpty">График появится после первого замера онлайна.</x:String>
     <x:String x:Key="Builds_SyncDone">Сборка обновлена: скачано файлов — {0}</x:String>
     <x:String x:Key="Builds_SyncReady">Сборка актуальна — можно играть</x:String>
+    <x:String x:Key="Builds_MissingRequired">Нет обязательных файлов сборки: {0}. Проверь сборку или синхронизируй её с каталогом.</x:String>
     <x:String x:Key="Builds_SyncFailed">Не удалось обновить сборку: {0}</x:String>
     <x:String x:Key="Builds_SyncWaiting">Завершаю обновление сборки…</x:String>
     <x:String x:Key="Builds_SyncItem">Сборка: {0} ({1}/{2})</x:String>
@@ -457,23 +470,23 @@
     <x:String x:Key="Game_NicknameOwn">Ваш ник</x:String>
     <x:String x:Key="Game_NicknameRule">3–16 символов: латиница, цифры и «_»</x:String>
     <x:String x:Key="Home_Elsewhere">Куда ещё</x:String>
-    <x:String x:Key="Home_ServerEnter">Зайти</x:String>
+    <x:String x:Key="Home_ServerEnter">Зайти на сервер</x:String>
     <x:String x:Key="Home_Friends">Игра с друзьями</x:String>
     <x:String x:Key="Home_FriendsHint">Свой сервер для друзей или код приглашения</x:String>
     <x:String x:Key="Home_FriendsOpen">Открыть</x:String>
-    <x:String x:Key="Home_PasteCode">Код из буфера</x:String>
-    <x:String x:Key="Home_OtherBuild">Другая сборка</x:String>
-    <x:String x:Key="Home_ModsAndSettings">Моды и настройки</x:String>
+    <x:String x:Key="Home_PasteCode">Вставить код</x:String>
+    <x:String x:Key="Home_OtherBuild">Сменить сборку</x:String>
+    <x:String x:Key="Home_ModsAndSettings">Настроить</x:String>
     <x:String x:Key="Home_ChangeSkin">Сменить скин</x:String>
     <x:String x:Key="Home_WhatChanged">Что изменилось</x:String>
     <x:String x:Key="Home_NoBuilds">Сборок пока нет</x:String>
     <x:String x:Key="Home_NoBuildsHint">Соберите свою или возьмите готовую: по коду от друга или из другого лаунчера.</x:String>
     <x:String x:Key="Home_OpenBuilds">Все сборки</x:String>
-    <x:String x:Key="Home_NoOtherBuilds">Других сборок пока нет</x:String>
-    <x:String x:Key="Home_NoOtherBuildsHint">Соберите ещё одну: под другой сервер или другую версию игры.</x:String>
+    <x:String x:Key="Home_NoOtherBuilds">Можно играть с разными модами</x:String>
+    <x:String x:Key="Home_NoOtherBuildsHint">Создайте отдельную сборку для другой версии игры или сервера.</x:String>
     <x:String x:Key="Home_BuildsHere">Здесь появятся ваши сборки</x:String>
     <x:String x:Key="Home_BuildsHereHint">Каждую можно будет запустить отсюда одной кнопкой.</x:String>
-    <x:String x:Key="Home_FriendsLine">Свой сервер или код от друга</x:String>
+    <x:String x:Key="Home_FriendsLine">Сервер или приглашение</x:String>
     <x:String x:Key="Home_FriendsServer">Ваш сервер:</x:String>
 
     <x:String x:Key="Server_AverageWeek">Средний онлайн за неделю: {0:F0}</x:String>
@@ -745,7 +758,7 @@
     <x:String x:Key="Mods_CatalogPinnedHint">Версию этого мода задаёт каталог сервера — обновления приходят вместе со сборкой.</x:String>
 
     <!-- Backup restore -->
-    <x:String x:Key="Settings_BackupsWhat">В бэкап попадают миры, моды, конфиги, ресурспаки, шейдеры, настройки игры и описание сборки — из него можно восстановить и миры, и всю сборку.</x:String>
+    <x:String x:Key="Settings_BackupsWhat">В копию входят миры, моды, ресурспаки, шейдеры и настройки. Можно восстановить отдельные миры или всю сборку.</x:String>
     <x:String x:Key="Settings_BackupsList">Сохранённые бэкапы</x:String>
     <x:String x:Key="Backup_Restore">Восстановить</x:String>
     <x:String x:Key="Backup_RestoreWorlds">Только миры</x:String>
@@ -797,16 +810,16 @@
     <x:String x:Key="Onboarding_DoneText">Рекомендуемая сборка сервера докачивается в фоне. Как только строка состояния скажет «можно играть» — жмите «Играть».</x:String>
 
     <!-- Discord -->
-    <x:String x:Key="Settings_DiscordPresence">Показывать в Discord, что я играю на сервере</x:String>
-    <x:String x:Key="Settings_DiscordPresenceHint">Статус «Играет на Showtime» с названием сборки и версией, пока игра запущена. Работает, если Discord открыт.</x:String>
+    <x:String x:Key="Settings_DiscordPresence">Статус в Discord</x:String>
+    <x:String x:Key="Settings_DiscordPresenceHint">Если Discord открыт, показывает статус в лаунчере и игре, сборку, версию и публичный сервер.</x:String>
     <!-- Streamer mode -->
     <x:String x:Key="Settings_StreamerMode">Режим стримера</x:String>
-    <x:String x:Key="Settings_StreamerModeHint">Для трансляций: лаунчер показывает точки вместо вашего ника, адресов серверов (кроме Showtime), кодов приглашений и сборок, имени пользователя Windows в путях и того же в строках консоли. Кнопки «Скопировать» копируют настоящий код. Игра и файлы на диске не меняются.</x:String>
+    <x:String x:Key="Settings_StreamerModeHint">Скрывает ник, адреса серверов кроме Showtime, коды приглашений и сборок, имя пользователя Windows в путях. Действует и в консоли. Кнопка «Скопировать» сохраняет настоящий код. Игра и файлы на диске не меняются.</x:String>
     <x:String x:Key="Streamer_ChipTip">Режим стримера включён: ник, адреса и коды скрыты. Нажмите, чтобы открыть настройку.</x:String>
     <x:String x:Key="Streamer_Nickname">Игрок</x:String>
     <x:String x:Key="Streamer_Reveal">Показать код на 5 секунд</x:String>
     <x:String x:Key="Settings_PrepareAhead">Готовить сборку сервера заранее</x:String>
-    <x:String x:Key="Settings_PrepareAheadHint">Пока лаунчер открыт или в трее, скачивает изменения сборки сервера и файлы игры, чтобы «Играть» начиналось сразу. В сборку без вашего согласия ничего не ставится.</x:String>
+    <x:String x:Key="Settings_PrepareAheadHint">Скачивает обновления сборки и файлы игры, пока лаунчер открыт или свёрнут в трей. Для установки изменений в сборку потребуется ваше согласие.</x:String>
     <x:String x:Key="Settings_PrepareClear">Очистить</x:String>
     <x:String x:Key="Prepare_Metered">Подключение лимитное: подготовка ждёт обычного.</x:String>
     <x:String x:Key="Prepare_Nothing">Готовить нечего: сборка сервера и файлы игры на месте.</x:String>
@@ -890,7 +903,7 @@
     <x:String x:Key="Settings_DataFolder">Папка данных лаунчера</x:String>
     <x:String x:Key="Settings_DataFolderChange">Перенести…</x:String>
     <x:String x:Key="Settings_DataFolderReset">Вернуть по умолчанию</x:String>
-    <x:String x:Key="Settings_DataFolderHint">Здесь лежат сборки, миры, версии игры и Java. Перенос на другой диск копирует всё целиком и перезапускает лаунчер; старая папка очищается только после успешного копирования.</x:String>
+    <x:String x:Key="Settings_DataFolderHint">Здесь хранятся сборки, миры, версии игры и Java. Лаунчер скопирует их и перезапустится. Старая папка очистится только после успешного копирования.</x:String>
     <x:String x:Key="DataFolder_Busy">Дождитесь, пока игра и загрузки закончат работу</x:String>
     <x:String x:Key="DataFolder_Same">Это и есть текущая папка</x:String>
     <x:String x:Key="DataFolder_UnsavedSkin">В редакторе скинов есть несохранённый рисунок. Сначала сохраните его или откажитесь от изменений там.</x:String>
@@ -938,8 +951,8 @@
     <x:String x:Key="BuildChange_WillRemove">Уберётся: {0}</x:String>
     <x:String x:Key="Builds_SyncDeclined">Сборка оставлена как есть. Эти изменения больше не предложу — их можно взять в меню сборки: «Синхронизировать с каталогом».</x:String>
     <x:String x:Key="Settings_UsageStats">Анонимная статистика запусков</x:String>
-    <x:String x:Key="Settings_UsageStatsHint">Раз за запуск лаунчер отправляет на сборщик статистики случайный идентификатор установки, версию, язык, ОС, исход проверки обновлений и число зависаний лаунчера за неделю (только число); если игра упала — причину падения, версию игры и загрузчик. Ник, файлы, пути и адрес не передаются. Так владелец сервера видит, сколько людей пользуются лаунчером и что у них ломается.</x:String>
-    <x:String x:Key="Settings_UsageNumbers">Пользователей лаунчера: {0} за сутки · {1} за 7 дней · запусков за сутки: {2}</x:String>
+    <x:String x:Key="Settings_UsageStatsHint">Раз за запуск лаунчер отправляет на сборщик статистики случайный идентификатор установки, версию, язык, ОС, исход проверки обновлений; если игра упала — причину падения, версию игры и загрузчик. Ник, файлы, пути и адрес не передаются. Так владелец сервера видит, сколько людей пользуются лаунчером и что у них ломается.</x:String>
+    <x:String x:Key="Settings_UsageNumbers">Установок лаунчера: {0} за сутки · {1} за 7 дней · запусков за сутки: {2}</x:String>
     <x:String x:Key="Settings_UsageNumbersNone">Сборщик пока не публикует статистику лаунчера (см. docs/monitoring.md).</x:String>
 
     <!-- Update sources -->
@@ -1066,17 +1079,13 @@
     <x:String x:Key="Mods_SkipVersion">Пропустить эту версию</x:String>
     <x:String x:Key="Mods_SkippedVersion">{0}: версию {1} больше не предлагаю</x:String>
     <x:String x:Key="Settings_ModUpdateOffers">Предлагать обновления модов</x:String>
-    <x:String x:Key="Settings_ModUpdateOffersHint">Только для модов, которые вы добавили сами; моды сервера идут за сервером. Проверка — не чаще раза в день.</x:String>
+    <x:String x:Key="Settings_ModUpdateOffersHint">Лаунчер проверяет добавленные вручную моды не чаще раза в день. Моды сервера обновляются вместе со сборкой.</x:String>
     <x:String x:Key="Settings_ModUpdateOffersAlways">Всегда</x:String>
     <x:String x:Key="Settings_ModUpdateOffersDaily">Раз в день</x:String>
     <x:String x:Key="Settings_ModUpdateOffersWeekly">Раз в неделю</x:String>
     <x:String x:Key="Settings_ModUpdateOffersNever">Никогда</x:String>
     <!-- Settings and builds, restructured -->
     <x:String x:Key="Settings_SectionLook">Оформление</x:String>
-    <x:String x:Key="Settings_SectionMore">Дополнительно</x:String>
-    <x:String x:Key="Settings_MoreSummary">Папка данных и папка игры, показ снапшотов, аргументы Minecraft, проверка сети, консоль разработчика</x:String>
-    <x:String x:Key="Settings_MoreHint">Редко нужное. Всё это работало и раньше, просто лежало вперемешку с главным.</x:String>
-    <x:String x:Key="Settings_BackupsDetails">Расписание, лимиты и список бэкапов</x:String>
     <x:String x:Key="Settings_ForBuild">для сборки «{0}»</x:String>
     <x:String x:Key="Builds_More">Ещё</x:String>
     <x:String x:Key="Builds_MemoryHint">Память и разрешение окна для этой сборки задаются в Настройках → Игра, пока она выбрана.</x:String>
@@ -1427,19 +1436,18 @@
     <x:String x:Key="Opt_showAutosaveIndicator">Значок автосохранения</x:String>
     <x:String x:Key="Opt_fov">Поле зрения</x:String>
     <x:String x:Key="Opt_guiScale">Масштаб интерфейса</x:String>
-    <x:String x:Key="Perf_Title">Оптимизация одной кнопкой</x:String>
-    <x:String x:Key="Perf_Hint">Выставит графику в игре и память под этот компьютер. Управление и звук не трогает.</x:String>
-    <x:String x:Key="Perf_Low">Слабый ПК</x:String>
-    <x:String x:Key="Perf_LowHint">прорисовка 6, без облаков и теней</x:String>
-    <x:String x:Key="Perf_Balanced">Сбалансированно</x:String>
-    <x:String x:Key="Perf_BalancedHint">прорисовка 10, как задумано игрой</x:String>
-    <x:String x:Key="Perf_High">Максимум</x:String>
-    <x:String x:Key="Perf_HighHint">прорисовка 16, всё включено</x:String>
-    <x:String x:Key="Perf_ModsHint">Моды пресеты не добавляют. Моды для скорости добавляет «Ускорение» ниже: оно сначала показывает список и выключается обратно.</x:String>
+    <x:String x:Key="Perf_Title">Профиль графики</x:String>
+    <x:String x:Key="Perf_Hint">Выбор профиля сразу меняет графику и объём памяти для сборки.</x:String>
+    <x:String x:Key="Perf_Low">Больше FPS</x:String>
+    <x:String x:Key="Perf_LowHint">6 чанков · без теней</x:String>
+    <x:String x:Key="Perf_Balanced">Баланс</x:String>
+    <x:String x:Key="Perf_BalancedHint">10 чанков · тени</x:String>
+    <x:String x:Key="Perf_High">Качество</x:String>
+    <x:String x:Key="Perf_HighHint">16 чанков · все частицы</x:String>
     <x:String x:Key="Perf_Applied">Готово: настройки графики и {0} МБ памяти. Игра прочитает их при следующем запуске.</x:String>
     <x:String x:Key="Perf_Failed">Не удалось применить: {0}</x:String>
     <!-- A preset that can be taken back; the renderer the catalog brings; two renderers in the build check -->
-    <x:String x:Key="Perf_Revert">Вернуть настройки как были до пресета</x:String>
+    <x:String x:Key="Perf_Revert">Отменить применение профиля</x:String>
     <x:String x:Key="Perf_GameRunning">Игра запущена: при выходе она запишет свои настройки поверх этих. Сначала закройте её.</x:String>
     <x:String x:Key="Perf_OptionsUnreadable">options.txt не читается как текст, поэтому пресет ничего не изменил.</x:String>
     <x:String x:Key="Perf_RevertedMemory">Память: снова {0} МБ.</x:String>
@@ -1451,7 +1459,7 @@
     <x:String x:Key="Check_FixDisableNamed">Выключить {0}</x:String>
     <!-- "Ускорение": the per-build switch that can be switched back off -->
     <x:String x:Key="Boost_Title">Ускорение</x:String>
-    <x:String x:Key="Boost_Hint">Добавит в эту сборку моды, которые ускоряют игру и ничего в ней не меняют, и снизит настройки, которые стоят кадров. Сначала покажет список. Выключите — моды отключатся, а настройки вернутся к прежним.</x:String>
+    <x:String x:Key="Boost_Hint">Добавляет моды для повышения FPS и снижает нагрузку на графику. Перед установкой появится список изменений. Их можно отменить.</x:String>
     <x:String x:Key="Boost_ReviewTitle">Что произойдёт</x:String>
     <x:String x:Key="Boost_ReviewUndo">Всё это записывается в сборку. Выключите ускорение — добавленные моды отключатся, настройки вернутся к значениям слева. То, что вы поменяете сами после включения, останется вашим.</x:String>
     <x:String x:Key="Boost_Confirm">Включить</x:String>
@@ -1522,9 +1530,9 @@
     <x:String x:Key="Splash_Loading">Собираю сборку</x:String>
     <!-- Scale, graphics card, play time, repair -->
     <x:String x:Key="Settings_UiScale">Масштаб интерфейса</x:String>
-    <x:String x:Key="Settings_UiScaleHint">На маленьком окне интерфейс всё равно ужмётся, чтобы поместиться целиком.</x:String>
-    <x:String x:Key="Settings_DiscreteGpu">Запускать игру на дискретной видеокарте (Windows)</x:String>
-    <x:String x:Key="Settings_DiscreteGpuHint">Перед запуском лаунчер отмечает Java игры в настройках графики Windows как «высокая производительность». На ноутбуках с двумя видеокартами игра иначе идёт на встроенной.</x:String>
+    <x:String x:Key="Settings_UiScaleHint">В маленьком окне масштаб уменьшается автоматически.</x:String>
+    <x:String x:Key="Settings_DiscreteGpu">Дискретная видеокарта</x:String>
+    <x:String x:Key="Settings_DiscreteGpuHint">Включает режим высокой производительности для Java в Windows. Полезно на ноутбуках с двумя видеокартами.</x:String>
     <x:String x:Key="Game_Playtime">Наиграно {0}, за неделю {1}</x:String>
     <x:String x:Key="Game_PlaytimeNone">Время игры считается со следующего запуска</x:String>
     <x:String x:Key="Game_PlaytimeTotalOnly">Наиграно {0}</x:String>
@@ -1533,9 +1541,16 @@
     <x:String x:Key="Game_PlaceSinglePlayer">Одиночная игра</x:String>
     <x:String x:Key="Discord_OnServer">На сервере</x:String>
     <x:String x:Key="Discord_SinglePlayer">В одиночной игре</x:String>
-    <x:String x:Key="Settings_Search">Поиск настройки</x:String>
-    <x:String x:Key="Settings_SearchEmpty">Ничего не нашлось. Попробуйте другое слово; Esc очищает поиск.</x:String>
-    <x:String x:Key="Settings_SectionStorage">Копии и место</x:String>
+    <x:String x:Key="Settings_SectionPrivacy">Приватность</x:String>
+    <x:String x:Key="Settings_SectionDiagnostics">Диагностика</x:String>
+    <x:String x:Key="Settings_ClearSearch">Очистить поиск</x:String>
+    <x:String x:Key="Settings_UnitMb">МБ</x:String>
+    <x:String x:Key="Settings_AutoBackup">Автоматические бэкапы</x:String>
+    <x:String x:Key="Settings_WindowWidth">Ширина окна игры</x:String>
+    <x:String x:Key="Settings_WindowHeight">Высота окна игры</x:String>
+    <x:String x:Key="Settings_Search">Поиск настроек</x:String>
+    <x:String x:Key="Settings_SearchEmpty">Ничего не найдено. Попробуйте другое слово.</x:String>
+    <x:String x:Key="Settings_SectionStorage">Хранилище</x:String>
     <x:String x:Key="Settings_PerfTitle">Графика</x:String>
     <x:String x:Key="Settings_PerfSub">Выставит графику в игре и память под этот компьютер</x:String>
     <x:String x:Key="Settings_BoostSub">Добавит моды для скорости и снизит дорогие настройки. Сначала покажет список; выключите, и всё вернётся.</x:String>
@@ -1691,14 +1706,15 @@
     <x:String x:Key="Home_BuildSettings">Моды и настройки сборки</x:String>
     <x:String x:Key="Home_PlayOn">Играть на {0}</x:String>
     <x:String x:Key="Home_OnlineShort">{0} онлайн</x:String>
-    <x:String x:Key="Home_ServerQuiet">сейчас не отвечает</x:String>
+    <x:String x:Key="Home_ServerQuiet">Нет данных об онлайне</x:String>
     <x:String x:Key="Home_FriendBuild">Сборка от друга</x:String>
     <x:String x:Key="Home_FriendBuildHint">Код сборки или приглашение из буфера обмена</x:String>
-    <x:String x:Key="Home_YourBuilds">Ваши сборки</x:String>
-    <x:String x:Key="Home_AllBuilds">все сборки</x:String>
+    <x:String x:Key="Home_YourBuilds">Другие сборки</x:String>
+    <x:String x:Key="Home_AllBuilds">Все сборки</x:String>
     <x:String x:Key="Home_NewBuild">Новая сборка</x:String>
     <x:String x:Key="Home_MySkin">Мой скин</x:String>
     <x:String x:Key="Home_SkinFrom">Откуда брать скин</x:String>
+    <x:String x:Key="Home_WinterLights">Гирлянда. Стрелки выбирают лампочку, пробел разбивает или чинит её.</x:String>
     <x:String x:Key="Home_NextPose">Следующая поза</x:String>
     <x:String x:Key="Home_HappyHalloween">С Хэллоуином!</x:String>
     <x:String x:Key="Home_SeasonGreetingClose">Скрыть до следующего праздника</x:String>
@@ -1777,7 +1793,7 @@
     <!-- Playing with friends: a server the player hosts for friends -->
     <x:String x:Key="Nav_Host">Друзья</x:String>
     <x:String x:Key="Host_Title">Игра с друзьями</x:String>
-    <x:String x:Key="Host_Subtitle">Свой сервер на этом компьютере или сервер друга: одно место для обоих.</x:String>
+    <x:String x:Key="Host_Subtitle">Создайте сервер на компьютере или подключитесь по приглашению.</x:String>
     <x:String x:Key="Host_Another">Ещё один сервер</x:String>
     <x:String x:Key="Host_PickServer">Какой сервер показан</x:String>
     <x:String x:Key="Host_TabOverview">Обзор</x:String>
@@ -1786,7 +1802,7 @@
     <x:String x:Key="Host_TabSettings">Настройки сервера</x:String>
     <x:String x:Key="Host_TabConsole">Консоль</x:String>
     <x:String x:Key="Host_EmptyTitle">Свой сервер для друзей</x:String>
-    <x:String x:Key="Host_EmptyText">Лаунчер поставит сервер Minecraft на этот компьютер и возьмёт версию игры и моды из вашей сборки. Друзья зайдут по приглашению: короткому коду. Сервер работает, пока открыт лаунчер, и ничего не скачивается без вашего согласия.</x:String>
+    <x:String x:Key="Host_EmptyText">Версия игры и моды берутся из выбранной сборки. Сервер работает, пока открыт лаунчер. Перед скачиванием файлов появится запрос.</x:String>
     <x:String x:Key="Host_Create">Создать сервер</x:String>
     <x:String x:Key="Host_CreateTitle">Новый сервер</x:String>
     <x:String x:Key="Host_CreateBuild">На основе сборки</x:String>
@@ -2017,7 +2033,7 @@
     <x:String x:Key="Host_CloseTextTunnel">Игра подключена к серверу друга через лаунчер. Если закрыть лаунчер, это соединение оборвётся.</x:String>
     <x:String x:Key="Host_CloseConfirmTunnel">Всё равно закрыть</x:String>
     <x:String x:Key="Host_CloseCancel">Не закрывать</x:String>
-    <x:String x:Key="Host_HubLead">Сервер живёт на вашем компьютере, пока открыт лаунчер. Порты открывать не нужно.</x:String>
+    <x:String x:Key="Host_HubLead">Для запуска достаточно выбрать сборку. Открывать порты не нужно.</x:String>
     <x:String x:Key="Host_HubInviteTitle">Позвать к себе</x:String>
     <x:String x:Key="Host_HubInviteText">Лаунчер поднимет сервер из вашей сборки и даст короткий код. Друг вставит его у себя.</x:String>
     <x:String x:Key="Host_HubFromBuild">из сборки «{0}»</x:String>
@@ -2175,7 +2191,7 @@
     <x:String x:Key="Skins_TabRandom">Случайные</x:String>
     <x:String x:Key="Skins_OnFigure">Сейчас на фигурке</x:String>
     <x:String x:Key="Skins_PickHint">Выберите скин слева, чтобы надеть его, изменить или установить в игру</x:String>
-    <x:String x:Key="Skins_Subtitle">Ваша библиотека скинов: храните, рисуйте и надевайте их на фигурку в лаунчере. Другие игроки видят скин только через систему скинов, которой пользуется сервер, — для этого скин публикуют.</x:String>
+    <x:String x:Key="Skins_Subtitle">Здесь можно изменить скин в лаунчере. Чтобы его увидели другие игроки, опубликуйте скин в системе вашего сервера.</x:String>
     <x:String x:Key="Skins_New">Новый скин</x:String>
     <x:String x:Key="Skins_NewFrom">С ЧЕГО НАЧАТЬ</x:String>
     <x:String x:Key="Skins_NewSteve">Стив</x:String>
@@ -2195,7 +2211,7 @@
     <x:String x:Key="Skins_NickNotFound">Скин для «{0}» не найден: такого игрока нет или он носит стандартный.</x:String>
     <x:String x:Key="Skins_NickAdded">Скин игрока «{0}» теперь в библиотеке.</x:String>
     <x:String x:Key="Skins_RandomTitle">Случайные скины</x:String>
-    <x:String x:Key="Skins_RandomText">Скины, которые недавно загрузили другие люди: посмотрите, сохраните понравившийся и переделайте под себя. Лента общая и никем не отбирается, названий у скинов нет. Берётся с mineskin.org по нажатию кнопки.</x:String>
+    <x:String x:Key="Skins_RandomText">Кнопка загружает с mineskin.org недавние скины других игроков без предварительного отбора. Любой из них можно сохранить и изменить.</x:String>
     <x:String x:Key="Skins_RandomShow">Показать</x:String>
     <x:String x:Key="Skins_RandomMore">Показать другие</x:String>
     <x:String x:Key="Skins_RandomLoading">Загружаем скины…</x:String>
@@ -2216,7 +2232,7 @@
     <x:String x:Key="Skins_WornTag">Надет</x:String>
     <x:String x:Key="Skins_WornPill">Надет в лаунчере</x:String>
     <x:String x:Key="Skins_EmptyTitle">В библиотеке пока пусто</x:String>
-    <x:String x:Key="Skins_EmptyText">Нарисуйте новый скин, добавьте PNG с компьютера или сохраните сюда скин, который сейчас на фигурке. Подходят файлы 64×64 и старые 64×32 — их лаунчер переведёт в новый формат.</x:String>
+    <x:String x:Key="Skins_EmptyText">Создайте скин, найдите его по нику или добавьте PNG размером 64×64 или 64×32.</x:String>
     <x:String x:Key="Skins_DropHint">PNG со скином можно перетащить прямо на эту страницу.</x:String>
     <x:String x:Key="Skins_DropHere">Отпустите, чтобы добавить в библиотеку</x:String>
     <x:String x:Key="Skins_DropHereHint">Подойдут PNG 64×64 и 64×32</x:String>
